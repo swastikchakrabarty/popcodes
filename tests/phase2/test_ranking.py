@@ -6,9 +6,11 @@ from sqlalchemy import text
 
 from backend.config import Weights
 from backend.core.discovery import evaluate
-from backend.core.ranking import order, reputation_points, score
+from backend.core.eligibility import reasons
+from backend.core.ranking import components, order, reputation_points, score
 from backend.database.session import transaction
-from backend.schemas.discovery import Breakdown, Evaluation, Snapshot
+from backend.schemas.discovery import Breakdown, Candidate, Evaluation, Snapshot
+from backend.schemas.market import Listing, TaskSpec
 from scripts.market_client import SCOUT
 
 
@@ -126,3 +128,70 @@ async def test_malformed_discovery_snapshot_returns_409(lab, client, engine):
         db.execute(text("UPDATE discovery_runs SET snapshot_json='{'"))
     res = await client.get("discovery/" + outcome["discovery_id"])
     assert res.status_code == 409 and res.json()["error"]["code"] == "corrupt_decision"
+
+
+async def test_historical_replay_independent_of_weight_changes_and_empty_pool(lab, client, app):
+    await lab.pulse("scout")
+    spec = await lab.publish()
+    await lab.bid("scout", spec)
+    outcome = await lab.discover(spec)
+    app.state.settings.ranking_weights = Weights(
+        capability_fit=100,
+        effective_trust=0,
+        available_capacity=0,
+        stake_sufficiency=0,
+        historical_reliability=0,
+    )
+    replayed = (await client.get("discovery/" + outcome["discovery_id"])).json()["decision"]
+    assert replayed == outcome
+
+    empty_snap = Snapshot(
+        task=TaskSpec.model_validate(spec),
+        creator_owner="owner_creator",
+        candidates=[],
+        weights=Weights(),
+        evaluation_timestamp=lab.now,
+    )
+    empty_rank_1, _ = evaluate(empty_snap)
+    empty_rank_2, _ = evaluate(empty_snap)
+    assert empty_rank_1.selected_agent is None
+    assert empty_rank_1.evaluated_candidate_count == 0
+    assert empty_rank_1.decision_hash == empty_rank_2.decision_hash
+
+    zero_cap = Candidate(
+        profile=Listing(
+            agent_id="zero_cap",
+            availability="BUSY",
+            last_heartbeat=lab.now,
+            maximum_concurrency=0,
+            active_tasks=[],
+            workload=0,
+            available_capacity=0,
+            heartbeat_interval_seconds=15,
+            offline_seconds=45,
+            owner_id="owner_other",
+            status="ACTIVE",
+            reputation=5000,
+            available_stake=5,
+            capabilities=["emit:claims"],
+            active_scopes=["agent:heartbeat", "submit:bid", "read:contract", "emit:claims"],
+        ),
+        key_epoch=1,
+        schemas={"emit:claims": [spec["input_schema_hash"], spec["expected_output_schema_hash"]]},
+        expired_scopes=[],
+        stale_scopes=[],
+        bid=None,
+        effective_trust=5000,
+        historical_reliability=5000,
+    )
+    zero_task = TaskSpec.model_validate({**spec, "minimum_stake": 0})
+    parts = components(zero_task, zero_cap)
+    assert parts.available_capacity == 0 and parts.stake_sufficiency == 10000
+    assert "AGENT_BUSY" in reasons(zero_task, "owner_creator", zero_cap, lab.now)
+    # Offering more stake than available on a zero-minimum-stake task fails eligibility.
+    await lab.register("low_bal", SCOUT, 0.5, 5)
+    await lab.pulse("low_bal")
+    zero_min_spec = await lab.publish("zero_min", minimum_stake=0)
+    assert (await lab.bid("low_bal", zero_min_spec, 403, stake_offered=10))["error"][
+        "code"
+    ] == "INSUFFICIENT_STAKE"

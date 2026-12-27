@@ -344,3 +344,62 @@ async def test_assignment_guards_and_all_ledger_events(app, lab, auction, decisi
     }
     assert expected_events <= seen
     assert (await client.get("ledger/verify")).json()["valid"]
+
+
+async def test_discovery_ttl_exact_boundary_and_revoked_worker_release(
+    app, lab, auction, decision, engine, client
+):
+    lab.now += app.state.settings.discovery_ttl_seconds * 1000 - 1
+    assert (await lab.assign(decision))["agent_id"] == "scout"
+    with transaction(engine, write=True) as db:
+        revoke(db, "scout")
+    await lab.send("tasks/audit/cancel", "creator", "cancel_task", "audit", reference(auction))
+    assert (await client.get("agents/scout")).json()["stake_locked"] == 0
+    assert (await client.get("agents/scout/workload")).json()["active_tasks"] == []
+
+
+@pytest.mark.parametrize(("slots", "stake"), [(1, 500), (2, 300)])
+async def test_overlapping_auctions_independent_engines_cannot_overcommit(
+    app, lab, engine, client, slots, stake
+):
+    with transaction(engine, write=True) as db:
+        configure(db, "scout", slots, False, stake)
+    await lab.pulse("scout")
+    await lab.register("other", ["manage:task"])
+    draft = await lab.send("tasks", "other", "create_task", "two", lab.terms(), 201)
+    second = await lab.send("tasks/two/publish", "other", "publish_task", "two", reference(draft))
+    specs = [await lab.publish("one"), second]
+    for spec in specs:
+        await lab.bid("scout", spec)
+    runs = [
+        await lab.send(
+            "tasks/" + spec["task_id"] + "/discover",
+            spec["creator_agent_id"],
+            "discover",
+            spec["task_id"],
+            reference(spec),
+            201,
+        )
+        for spec in specs
+    ]
+    requests = [
+        lab.envelope(spec["creator_agent_id"], "assign_task", run["task_id"], run["contract_terms"])
+        for spec, run in zip(specs, runs, strict=True)
+    ]
+    async with AsyncExitStack() as stack:
+        clients = [
+            await stack.enter_async_context(
+                offline_client(create_app(app.state.settings, clock=lambda: lab.now))
+            )
+            for _ in range(2)
+        ]
+        results = await asyncio.gather(
+            *(
+                c.post("tasks/" + run["task_id"] + "/assign", json=req)
+                for c, run, req in zip(clients, runs, requests, strict=True)
+            )
+        )
+    assert sorted(r.status_code for r in results) == [201, 409]
+    assert (await client.get("agents/scout")).json()["stake_locked"] == 200
+    assert (await client.get("agents/scout/workload")).json()["workload"] == 1
+    assert (await client.get("ledger/verify")).json()["valid"]
