@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AegisCoreCanvas, AegisCoreErrorBoundary } from "@/components/AegisCoreCanvas";
 import { ControlRoomApp } from "@/components/ControlRoomApp";
 import {
   buildExecutionDagGraph,
   ExecutionDagAndContracts,
 } from "@/components/ExecutionDagAndContracts";
+import { InspectorDrawer } from "@/components/InspectorDrawer";
 import { NetworkOverview } from "@/components/NetworkOverview";
 import { buildTrustGraph, TrustAndGovernance } from "@/components/TrustAndGovernance";
 import { aegisApi, ApiError } from "@/lib/api";
@@ -517,5 +519,203 @@ describe("Network Overview, Execution DAG, INSUFFICIENT_EVIDENCE & Governance UI
     const body = (await failRes.json()) as { error: { code: string } };
     expect(body.error.code).toBe("upstream_unreachable");
     delete process.env.AEGIS_API_ORIGIN;
+  });
+});
+
+function BombChild(): never {
+  throw new Error("Simulated WebGL runtime failure");
+}
+
+describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDrawer", () => {
+  it("renders static vector fallback when WebGL is unavailable and recovers inside ErrorBoundary", () => {
+    const { rerender, unmount } = render(<AegisCoreCanvas connected frozen={false} />);
+    expect(screen.getByTestId("aegis-core-fallback")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("WebGL unavailable"),
+    );
+
+    rerender(<AegisCoreCanvas forceFallback frozen connected={false} size="md" />);
+    expect(screen.getByTestId("aegis-core-fallback")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("Fallback forced"),
+    );
+    unmount();
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <AegisCoreErrorBoundary frozen={false} connected>
+        <BombChild />
+      </AegisCoreErrorBoundary>,
+    );
+    expect(screen.getByTestId("aegis-core-fallback")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("Error boundary recovery"),
+    );
+    errSpy.mockRestore();
+  });
+
+  it("renders claim span offsets and co-task receipt metadata inside InspectorDrawer", () => {
+    render(
+      <InspectorDrawer
+        item={{
+          kind: "claim",
+          claim: {
+            claim_id: "claim_01",
+            category: "INDEMNITY",
+            summary: "Uncapped supplier IP indemnity clause",
+            start_offset: 12,
+            end_offset: 48,
+            quote: "Supplier liability shall not be capped",
+            source_sha256: "a".repeat(64),
+          },
+          verdict: {
+            claim_id: "claim_01",
+            status: "PASS",
+            offset_verified: true,
+            source_verified: true,
+            policy_flags: ["UNCAPPED_LIABILITY"],
+            reasons: ["Verified exact substring slice"],
+          },
+          receipt: {
+            receipt_id: "rcpt_span_1",
+            task_id: "task_1",
+            from_agent: "scout_01",
+            to_agent: "verifier_01",
+            artifact_hash: "b".repeat(64),
+            verifier_verdict_hash: "c".repeat(64),
+            ledger_sequence: 19,
+            receipt_hash: "d".repeat(64),
+            from_signature_reference: null,
+            verdict_signature_reference: null,
+            created_at: 1_800_000_000_000,
+          },
+        }}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId("inspector-drawer")).toBeInTheDocument();
+    expect(screen.getByText("[12..48]")).toBeInTheDocument();
+    expect(screen.getByText(/TRUE \(EXACT\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Signed Co-Task Handoff Receipt #19/i)).toBeInTheDocument();
+  });
+
+  it("supports collapsible rail, global command search filter, and agent InspectorDrawer", async () => {
+    vi.spyOn(aegisApi, "getHealth").mockResolvedValue({ status: "ok", service: "AegisMesh" });
+    vi.spyOn(aegisApi, "getNetworkStatus").mockResolvedValue({
+      frozen: false,
+      reason: null,
+      updated_by: null,
+      updated_at: 1_800_000_000_000,
+    });
+    vi.spyOn(aegisApi, "getLedgerHead").mockResolvedValue({
+      sequence_number: 22,
+      event_hash: "a".repeat(64),
+    });
+    vi.spyOn(aegisApi, "verifyLedger").mockResolvedValue({
+      valid: true,
+      verified_count: 22,
+      first_invalid: null,
+    });
+    vi.spyOn(aegisApi, "searchAgents").mockResolvedValue({
+      items: [makeListing("scout_01"), makeListing("verifier_01")],
+      limit: 100,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "listTasks").mockResolvedValue({
+      items: [makeTask("audit_1")],
+      limit: 100,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getLedgerEvents").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getAgent").mockImplementation(async (agentId) => ({
+      agent_id: agentId,
+      owner_id: `owner_${agentId}`,
+      public_key_ed25519: "Z".repeat(44),
+      display_name: `${agentId} display`,
+      status: "ACTIVE",
+      key_epoch: 2,
+      created_at: 1,
+      updated_at: 1,
+      revoked_at: null,
+      reputation: 0.9,
+      stake_total: 500,
+      stake_locked: 0,
+      last_accepted_nonce: 4,
+    }));
+    vi.spyOn(aegisApi, "getAgentTrust").mockImplementation(async (agentId) => ({
+      agent_id: agentId,
+      owner_id: `owner_${agentId}`,
+      status: "ACTIVE",
+      reputation: 0.9,
+      effective_trust_bp: 9000,
+      stake_total: 500,
+      stake_locked: 0,
+      available_stake: 500,
+      defect_count: 0,
+      key_epoch: 2,
+      verified_edge_count: 1,
+      rejected_edge_count: 0,
+      self_cluster_penalized: false,
+    }));
+    vi.spyOn(aegisApi, "getAgentCapabilities").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getAgentLeases").mockResolvedValue({
+      items: [
+        {
+          lease_id: "lease_v1",
+          agent_id: "verifier_01",
+          allowed_scope: "verify:claims",
+          issued_at: 1,
+          expires_at: 9_999_999_999_999,
+          revoked_at: null,
+          key_epoch: 2,
+        },
+      ],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+
+    render(<ControlRoomApp />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Inspect verifier_01 details/i })).toBeInTheDocument();
+    });
+
+    const railBtn = screen.getByRole("button", { name: /Collapse navigation rail/i });
+    expect(railBtn).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(railBtn);
+    expect(screen.getByRole("button", { name: /Expand navigation rail/i })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+
+    const searchInput = screen.getByRole("searchbox", { name: /Global command search/i });
+    fireEvent.change(searchInput, { target: { value: "verifier_01" } });
+    expect(screen.queryByRole("button", { name: /Inspect scout_01 details/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Inspect verifier_01 details/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Inspect verifier_01 details/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId("inspector-drawer")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Z".repeat(44))).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Close inspector drawer/i }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("inspector-drawer")).not.toBeInTheDocument();
+    });
   });
 });

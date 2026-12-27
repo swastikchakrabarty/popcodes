@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Layers, Search, Shield } from "lucide-react";
+import { ExternalLink, KeyRound, Layers, Search, Shield } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { aegisApi, ApiError } from "@/lib/api";
@@ -13,10 +13,13 @@ import type {
   Presence,
   TrustAgentView,
 } from "@/lib/types";
+import type { InspectorItem } from "./InspectorDrawer";
 import { formatMs, LifecycleBadge, PresenceBadge, shortHash } from "./StatusBadges";
 
 interface RegistryAndCapabilitiesProps {
   connected: boolean;
+  globalQuery?: string;
+  onInspectItem?: (item: InspectorItem) => void;
   onSelectAgentId?: (agentId: string) => void;
 }
 
@@ -26,7 +29,11 @@ interface AgentCapabilitiesEntry {
   leases: LeaseView[];
 }
 
-export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesProps) {
+export function RegistryAndCapabilities({
+  connected,
+  globalQuery = "",
+  onInspectItem,
+}: RegistryAndCapabilitiesProps) {
   const [statusFilter, setStatusFilter] = useState<Lifecycle | "">("");
   const [presenceFilter, setPresenceFilter] = useState<Presence | "">("");
   const [capabilityFilter, setCapabilityFilter] = useState("");
@@ -157,19 +164,63 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
   }, [connected, selectedAgentId]);
 
   const nowEpochMs = Date.now();
+  const q = globalQuery.trim().toLowerCase();
+  const filteredListings = q
+    ? listings.filter(
+        (a) =>
+          a.agent_id.toLowerCase().includes(q) ||
+          a.owner_id.toLowerCase().includes(q) ||
+          a.status.toLowerCase().includes(q) ||
+          a.active_scopes.some((sc) => sc.toLowerCase().includes(q)),
+      )
+    : listings;
+
+  async function openAgentDrawer(agent: Listing) {
+    setSelectedAgentId(agent.agent_id);
+    if (!onInspectItem) return;
+    if (agentDetail && agentDetail.agent_id === agent.agent_id) {
+      onInspectItem({
+        kind: "agent",
+        listing: agent,
+        detail: agentDetail,
+        trust: agentTrust,
+        caps: agentCaps,
+        leases: agentLeases,
+      });
+      return;
+    }
+    try {
+      const [detail, trust, caps, leases] = await Promise.all([
+        aegisApi.getAgent(agent.agent_id),
+        aegisApi.getAgentTrust(agent.agent_id),
+        aegisApi.getAgentCapabilities(agent.agent_id, 50, 0),
+        aegisApi.getAgentLeases(agent.agent_id, 50, 0),
+      ]);
+      onInspectItem({
+        kind: "agent",
+        listing: agent,
+        detail,
+        trust,
+        caps: caps.items,
+        leases: leases.items,
+      });
+    } catch {
+      onInspectItem({ kind: "agent", listing: agent });
+    }
+  }
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-800 bg-[#0d131f] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <section className="aegis-panel p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3d494c]/55 pb-3">
           <div>
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-              <Shield className="h-4 w-4 text-cyan-400" />
-              Agent Registry & Identity Cards
+            <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#dde2f2]">
+              <Shield className="h-4 w-4 text-[#2fd9f4]" />
+              Agent Registry &amp; Identity Directory
             </h2>
-            <p className="text-xs text-slate-400">
-              Server-derived lifecycle (`ACTIVE | PROBATION | QUARANTINED | REVOKED`) stays separate
-              from heartbeat presence (`ONLINE | BUSY | OFFLINE | DRAINING`).
+            <p className="text-xs text-[#869397]">
+              Server-derived lifecycle (`ACTIVE | PROBATION | QUARANTINED | REVOKED`) strictly
+              decoupled from heartbeat presence (`ONLINE | BUSY | OFFLINE | DRAINING`).
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs">
@@ -177,16 +228,16 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               type="button"
               disabled={offset === 0 || loading}
               onClick={() => setOffset(Math.max(0, offset - limit))}
-              className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300 disabled:opacity-40"
+              className="rounded border border-[#3d494c]/70 bg-[#1a202b] px-2.5 py-1 text-[#bcc9cd] transition hover:border-[#2fd9f4]/50 disabled:opacity-40"
             >
               Prev
             </button>
-            <span className="font-mono text-slate-400">offset={offset}</span>
+            <span className="font-mono tabular-nums text-[#869397]">offset={offset}</span>
             <button
               type="button"
               disabled={!hasMore || loading}
               onClick={() => setOffset(offset + limit)}
-              className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300 disabled:opacity-40"
+              className="rounded border border-[#3d494c]/70 bg-[#1a202b] px-2.5 py-1 text-[#bcc9cd] transition hover:border-[#2fd9f4]/50 disabled:opacity-40"
             >
               Next
             </button>
@@ -201,7 +252,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               setOffset(0);
               setStatusFilter(e.target.value as Lifecycle | "");
             }}
-            className="rounded border border-slate-700 bg-[#06090f] px-2.5 py-1.5 text-xs text-slate-200"
+            className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 text-xs text-[#dde2f2]"
           >
             <option value="">All Lifecycles</option>
             <option value="ACTIVE">ACTIVE</option>
@@ -217,7 +268,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               setOffset(0);
               setPresenceFilter(e.target.value as Presence | "");
             }}
-            className="rounded border border-slate-700 bg-[#06090f] px-2.5 py-1.5 text-xs text-slate-200"
+            className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 text-xs text-[#dde2f2]"
           >
             <option value="">All Presence</option>
             <option value="ONLINE">ONLINE</option>
@@ -227,7 +278,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
           </select>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#869397]" />
             <input
               type="text"
               placeholder="Capability (e.g. emit:claims)"
@@ -236,7 +287,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
                 setOffset(0);
                 setCapabilityFilter(e.target.value);
               }}
-              className="w-full rounded border border-slate-700 bg-[#06090f] py-1.5 pl-8 pr-2 text-xs text-slate-200 placeholder:text-slate-500"
+              className="w-full rounded border border-[#3d494c]/70 bg-[#080e19] py-1.5 pl-8 pr-2 text-xs text-[#dde2f2] placeholder:text-[#869397]"
             />
           </div>
 
@@ -248,7 +299,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               setOffset(0);
               setOwnerFilter(e.target.value);
             }}
-            className="rounded border border-slate-700 bg-[#06090f] px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+            className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 text-xs text-[#dde2f2] placeholder:text-[#869397]"
           />
 
           <input
@@ -261,7 +312,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               setOffset(0);
               setMinRep(e.target.value);
             }}
-            className="rounded border border-slate-700 bg-[#06090f] px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+            className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 text-xs text-[#dde2f2] placeholder:text-[#869397]"
           />
 
           <input
@@ -273,7 +324,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               setOffset(0);
               setMinStake(e.target.value);
             }}
-            className="rounded border border-slate-700 bg-[#06090f] px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+            className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 text-xs text-[#dde2f2] placeholder:text-[#869397]"
           />
 
           <div className="flex gap-1.5">
@@ -281,7 +332,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
               aria-label="Sort agents by"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="w-full rounded border border-slate-700 bg-[#06090f] px-2 py-1.5 text-xs text-slate-200"
+              className="w-full rounded border border-[#3d494c]/70 bg-[#080e19] px-2 py-1.5 text-xs text-[#dde2f2]"
             >
               <option value="agent_id">Sort: ID</option>
               <option value="reputation">Sort: Trust</option>
@@ -292,7 +343,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
             <button
               type="button"
               onClick={() => setDirection((d) => (d === "asc" ? "desc" : "asc"))}
-              className="rounded border border-slate-700 bg-slate-900 px-2 font-mono text-xs text-slate-300"
+              className="rounded border border-[#3d494c]/70 bg-[#1a202b] px-2 font-mono text-xs text-[#bcc9cd]"
             >
               {direction.toUpperCase()}
             </button>
@@ -300,116 +351,154 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
         </div>
 
         {error && (
-          <p className="mt-3 rounded border border-rose-500/40 bg-rose-950/30 px-3 py-2 font-mono text-xs text-rose-300">
+          <p className="mt-3 rounded border border-[#ffb4ab]/45 bg-[#93000a]/25 px-3 py-2 font-mono text-xs text-[#ffb4ab]">
             {error}
           </p>
         )}
 
         {!connected ? (
-          <p className="mt-4 rounded border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
+          <p className="mt-4 rounded border border-dashed border-[#3d494c]/60 p-6 text-center text-xs text-[#869397]">
             Disconnected / No Data — connect backend to inspect agent identities.
           </p>
-        ) : listings.length === 0 ? (
-          <p className="mt-4 rounded border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
+        ) : filteredListings.length === 0 ? (
+          <p className="mt-4 rounded border border-dashed border-[#3d494c]/60 p-6 text-center text-xs text-[#869397]">
             {loading ? "Loading agents..." : "No agents matched active registry filters."}
           </p>
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-2">
-              {listings.map((agent) => {
-                const selected = agent.agent_id === selectedAgentId;
-                return (
-                  <button
-                    key={agent.agent_id}
-                    type="button"
-                    onClick={() => setSelectedAgentId(agent.agent_id)}
-                    className={`rounded-lg border p-3 text-left transition ${
-                      selected
-                        ? "border-cyan-500 bg-[#121b2b]"
-                        : "border-slate-800 bg-[#080d16] hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-mono text-sm font-semibold text-slate-100">
-                          {agent.agent_id}
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-400">owner: {agent.owner_id}</p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <LifecycleBadge status={agent.status} />
-                        <PresenceBadge availability={agent.availability} />
-                      </div>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-800/80 pt-2 font-mono text-[11px]">
-                      <div>
-                        <span className="text-slate-500">TRUST</span>
-                        <p className="text-cyan-300">{agent.reputation} bp</p>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">FREE STAKE</span>
-                        <p className="text-emerald-300">{agent.available_stake}</p>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">SLOTS</span>
-                        <p className="text-slate-200">
+            {/* Master-detail dense directory table */}
+            <div className="overflow-x-auto rounded-lg border border-[#3d494c]/55 bg-[#080e19] lg:col-span-2">
+              <table className="w-full text-left font-mono text-xs">
+                <thead className="border-b border-[#3d494c]/60 bg-[#161c27] text-[10px] uppercase tracking-wider text-[#869397]">
+                  <tr>
+                    <th className="px-3 py-2.5">Agent Identity</th>
+                    <th className="px-3 py-2.5">Lifecycle / Presence</th>
+                    <th className="px-3 py-2.5 text-right">Trust</th>
+                    <th className="px-3 py-2.5 text-right">Stake</th>
+                    <th className="px-3 py-2.5 text-right">Slots</th>
+                    <th className="px-3 py-2.5 text-right">Inspect</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#3d494c]/40">
+                  {filteredListings.map((agent) => {
+                    const selected = agent.agent_id === selectedAgentId;
+                    return (
+                      <tr
+                        key={agent.agent_id}
+                        onClick={() => setSelectedAgentId(agent.agent_id)}
+                        className={`cursor-pointer transition-colors ${
+                          selected ? "bg-[#1a202b]" : "hover:bg-[#161c27]/75"
+                        }`}
+                      >
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-[#dde2f2]">{agent.agent_id}</div>
+                          <div className="text-[10px] text-[#869397]">owner: {agent.owner_id}</div>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {agent.active_scopes.slice(0, 3).map((sc) => (
+                              <span
+                                key={sc}
+                                className="rounded bg-[#242a36] px-1.5 py-0.5 text-[10px] text-[#bcc9cd]"
+                              >
+                                {sc}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-col items-start gap-1">
+                            <LifecycleBadge status={agent.status} />
+                            <PresenceBadge availability={agent.availability} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-[#2fd9f4]">
+                          {agent.reputation} bp
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-[#4edea3]">
+                          {agent.available_stake}
+                        </td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-[#dde2f2]">
                           {agent.workload}/{agent.maximum_concurrency}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {agent.active_scopes.slice(0, 4).map((sc) => (
-                        <span
-                          key={sc}
-                          className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
-                        >
-                          {sc}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                );
-              })}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <button
+                            type="button"
+                            aria-label={`Inspect ${agent.agent_id} details`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void openAgentDrawer(agent);
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-[#2fd9f4]/40 bg-[#2fd9f4]/10 px-2 py-1 text-[10px] font-medium text-[#a2eeff] transition hover:bg-[#2fd9f4]/20"
+                          >
+                            Details
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#080d16] p-3.5">
-              <h3 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-slate-300">
-                <KeyRound className="h-3.5 w-3.5 text-cyan-400" />
-                Identity Card Inspector
-              </h3>
+            <div className="rounded-lg border border-[#3d494c]/55 bg-[#080e19] p-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#bcc9cd]">
+                  <KeyRound className="h-3.5 w-3.5 text-[#2fd9f4]" />
+                  Identity Card Inspector
+                </h3>
+                {agentDetail && onInspectItem && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const listing = listings.find((a) => a.agent_id === agentDetail.agent_id);
+                      if (listing) {
+                        onInspectItem({
+                          kind: "agent",
+                          listing,
+                          detail: agentDetail,
+                          trust: agentTrust,
+                          caps: agentCaps,
+                          leases: agentLeases,
+                        });
+                      }
+                    }}
+                    className="font-mono text-[10px] text-[#2fd9f4] hover:underline"
+                  >
+                    Open Drawer -&gt;
+                  </button>
+                )}
+              </div>
               {detailLoading || !agentDetail ? (
-                <p className="mt-4 text-xs text-slate-400">
-                  {detailLoading ? "Loading identity telemetry..." : "Select an agent card."}
+                <p className="mt-4 text-xs text-[#869397]">
+                  {detailLoading ? "Loading identity telemetry..." : "Select an agent row."}
                 </p>
               ) : (
                 <div className="mt-3 space-y-3 text-xs">
-                  <div className="space-y-1 font-mono text-[11px]">
+                  <div className="space-y-1.5 font-mono text-[11px]">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Display Name</span>
-                      <span className="text-slate-200">{agentDetail.display_name}</span>
+                      <span className="text-[#869397]">Display Name</span>
+                      <span className="text-[#dde2f2]">{agentDetail.display_name}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Ed25519 Key</span>
-                      <span className="text-cyan-300">{shortHash(agentDetail.public_key_ed25519)}</span>
+                      <span className="text-[#869397]">Ed25519 Key</span>
+                      <span className="text-[#2fd9f4]">{shortHash(agentDetail.public_key_ed25519)}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Key Epoch / Nonce</span>
-                      <span className="text-slate-200">
+                      <span className="text-[#869397]">Key Epoch / Nonce</span>
+                      <span className="tabular-nums text-[#dde2f2]">
                         epoch #{agentDetail.key_epoch} · nonce #{agentDetail.last_accepted_nonce}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Stake (Locked / Total)</span>
-                      <span className="text-emerald-300">
+                      <span className="text-[#869397]">Stake (Locked / Total)</span>
+                      <span className="tabular-nums text-[#4edea3]">
                         {agentDetail.stake_locked} / {agentDetail.stake_total}
                       </span>
                     </div>
                     {agentTrust && (
                       <div className="flex justify-between">
-                        <span className="text-slate-500">Defects / Reviews</span>
-                        <span className="text-amber-300">
+                        <span className="text-[#869397]">Defects / Reviews</span>
+                        <span className="tabular-nums text-[#ffb95f]">
                           {agentTrust.defect_count} defects · {agentTrust.verified_edge_count} verified
                         </span>
                       </div>
@@ -417,7 +506,7 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
                   </div>
 
                   <div>
-                    <p className="font-mono text-[11px] font-semibold text-slate-400">
+                    <p className="font-mono text-[11px] font-semibold text-[#bcc9cd]">
                       Capability Leases ({agentLeases.length})
                     </p>
                     <ul className="mt-1.5 space-y-1">
@@ -426,14 +515,10 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
                         return (
                           <li
                             key={lease.lease_id}
-                            className="flex items-center justify-between rounded border border-slate-800 bg-[#0d131f] px-2 py-1 font-mono text-[11px]"
+                            className="flex items-center justify-between rounded border border-[#3d494c]/50 bg-[#161c27] px-2 py-1 font-mono text-[11px]"
                           >
-                            <span className="text-slate-200">{lease.allowed_scope}</span>
-                            <span
-                              className={
-                                revoked ? "text-rose-400" : "text-emerald-400"
-                              }
-                            >
+                            <span className="text-[#dde2f2]">{lease.allowed_scope}</span>
+                            <span className={revoked ? "text-[#ffb4ab]" : "text-[#4edea3]"}>
                               {revoked ? "REVOKED" : `epoch ${lease.key_epoch}`}
                             </span>
                           </li>
@@ -443,17 +528,17 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
                   </div>
 
                   <div>
-                    <p className="font-mono text-[11px] font-semibold text-slate-400">
+                    <p className="font-mono text-[11px] font-semibold text-[#bcc9cd]">
                       Declared Capabilities ({agentCaps.length})
                     </p>
                     <ul className="mt-1.5 space-y-1">
                       {agentCaps.map((cap) => (
                         <li
                           key={cap.capability_id}
-                          className="rounded border border-slate-800 bg-[#0d131f] px-2 py-1 font-mono text-[10px] text-slate-300"
+                          className="rounded border border-[#3d494c]/50 bg-[#161c27] px-2 py-1 font-mono text-[10px] text-[#bcc9cd]"
                         >
-                          <div className="font-semibold text-cyan-300">{cap.capability_name}</div>
-                          <div className="text-slate-500">
+                          <div className="font-semibold text-[#2fd9f4]">{cap.capability_name}</div>
+                          <div className="text-[#869397]">
                             in: {shortHash(cap.input_schema_hash)} · out:{" "}
                             {shortHash(cap.output_schema_hash)}
                           </div>
@@ -468,26 +553,26 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
         )}
       </section>
 
-      <section className="rounded-lg border border-slate-800 bg-[#0d131f] p-4">
-        <div className="border-b border-slate-800 pb-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-            <Layers className="h-4 w-4 text-emerald-400" />
+      <section className="aegis-panel p-4">
+        <div className="border-b border-[#3d494c]/55 pb-3">
+          <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#dde2f2]">
+            <Layers className="h-4 w-4 text-[#4edea3]" />
             Capability Explorer
           </h2>
-          <p className="text-xs text-slate-400">
-            Live schema hashes, granted scope bindings, and lease expiration indicators across visible
-            agents.
+          <p className="text-xs text-[#869397]">
+            Live schema hashes, granted scope bindings, and lease expiration indicators across
+            visible agents.
           </p>
         </div>
 
         {!connected || catalogRows.length === 0 ? (
-          <p className="mt-4 text-xs text-slate-400">
+          <p className="mt-4 text-xs text-[#869397]">
             {connected ? "No declared capabilities indexed." : "Disconnected / No Data"}
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="border-b border-slate-800 text-[11px] text-slate-400">
+              <thead className="border-b border-[#3d494c]/60 text-[11px] text-[#869397]">
                 <tr>
                   <th className="py-2 pr-3">Agent</th>
                   <th className="py-2 pr-3">Capability</th>
@@ -497,32 +582,32 @@ export function RegistryAndCapabilities({ connected }: RegistryAndCapabilitiesPr
                   <th className="py-2">Expires At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-[#3d494c]/40">
                 {catalogRows.flatMap(({ agent, capabilities, leases }) =>
                   capabilities.map((cap) => {
                     const lease = leases.find((l) => l.allowed_scope === cap.capability_name);
                     const isRevoked = lease?.revoked_at !== null && lease !== undefined;
                     const isExpired = lease ? lease.expires_at < nowEpochMs : false;
                     return (
-                      <tr key={cap.capability_id} className="text-slate-200">
-                        <td className="py-2 pr-3 font-semibold text-cyan-300">{agent.agent_id}</td>
+                      <tr key={cap.capability_id} className="text-[#dde2f2] hover:bg-[#1a202b]/60">
+                        <td className="py-2 pr-3 font-semibold text-[#2fd9f4]">{agent.agent_id}</td>
                         <td className="py-2 pr-3">{cap.capability_name}</td>
-                        <td className="py-2 pr-3 text-slate-400">{shortHash(cap.input_schema_hash)}</td>
-                        <td className="py-2 pr-3 text-slate-400">
+                        <td className="py-2 pr-3 text-[#869397]">{shortHash(cap.input_schema_hash)}</td>
+                        <td className="py-2 pr-3 text-[#869397]">
                           {shortHash(cap.output_schema_hash)}
                         </td>
                         <td className="py-2 pr-3">
                           {!lease ? (
-                            <span className="text-slate-500">UNLEASED</span>
+                            <span className="text-[#869397]">UNLEASED</span>
                           ) : isRevoked ? (
-                            <span className="text-rose-400">REVOKED</span>
+                            <span className="text-[#ffb4ab]">REVOKED</span>
                           ) : isExpired ? (
-                            <span className="text-amber-400">EXPIRED</span>
+                            <span className="text-[#ffb95f]">EXPIRED</span>
                           ) : (
-                            <span className="text-emerald-400">VALID</span>
+                            <span className="text-[#4edea3]">VALID</span>
                           )}
                         </td>
-                        <td className="py-2 text-slate-400">
+                        <td className="py-2 tabular-nums text-[#869397]">
                           {lease ? formatMs(lease.expires_at) : "—"}
                         </td>
                       </tr>

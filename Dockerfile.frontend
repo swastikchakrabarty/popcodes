@@ -12,6 +12,7 @@ RUN addgroup -S nextjs && adduser -S nextjs -G nextjs
 WORKDIR /app/frontend
 
 COPY --from=builder --chown=nextjs:nextjs /app/frontend/.next ./.next
+COPY --from=builder --chown=nextjs:nextjs /app/frontend/public ./public
 COPY --from=builder --chown=nextjs:nextjs /app/frontend/node_modules ./node_modules
 COPY --from=builder --chown=nextjs:nextjs /app/frontend/package.json ./package.json
 
