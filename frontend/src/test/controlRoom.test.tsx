@@ -1,5 +1,6 @@
 import * as ed from "@noble/ed25519";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ControlRoomApp } from "@/components/ControlRoomApp";
@@ -12,6 +13,7 @@ import { buildTrustGraph, TrustAndGovernance } from "@/components/TrustAndGovern
 import { aegisApi, ApiError } from "@/lib/api";
 import { canonicalDigestBytes, canonicalDigestHex, canonicalJson } from "@/lib/canonical";
 import { signActionEnvelope, signOperatorEnvelope } from "@/lib/crypto";
+import { proxyToBackend } from "@/lib/serverProxy";
 import { parseLedgerEventFrame } from "@/lib/stream";
 import type {
   ExecutionView,
@@ -490,5 +492,30 @@ describe("Network Overview, Execution DAG, INSUFFICIENT_EVIDENCE & Governance UI
     await waitFor(() => {
       expect(screen.getByText(/Deterministic Replay Hash/i)).toBeInTheDocument();
     });
+  });
+
+  it("proxies /api/* and /health routes at runtime cleanly and returns 502 if upstream fails", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ frozen: false }), {
+        status: 200,
+        headers: { "content-type": "application/json", "x-request-id": "req_proxy_1" },
+      }),
+    );
+    process.env.AEGIS_API_ORIGIN = "http://127.0.0.1:8765";
+    const req = new NextRequest("http://127.0.0.1:3000/api/v1/governance/status?limit=5");
+    const res = await proxyToBackend(req, "/api/v1/governance/status");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-request-id")).toBe("req_proxy_1");
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8765/api/v1/governance/status?limit=5",
+      expect.objectContaining({ method: "GET", cache: "no-store" }),
+    );
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
+    const failRes = await proxyToBackend(new NextRequest("http://127.0.0.1:3000/health"), "/health");
+    expect(failRes.status).toBe(502);
+    const body = (await failRes.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("upstream_unreachable");
+    delete process.env.AEGIS_API_ORIGIN;
   });
 });

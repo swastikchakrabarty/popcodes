@@ -10,6 +10,10 @@ from scripts.demo_phase1 import action, intent, proof, provision
 
 
 async def test_health_docs_and_request_ids(client):
+    root = await client.get("http://offline/")
+    assert root.status_code == 200
+    assert root.json()["service"] == "AegisMesh"
+    assert root.json()["control_room"] == "http://127.0.0.1:3000"
     first = await client.get("health")
     second = await client.get("http://offline/health")
     assert first.json() == second.json() == {"status": "ok", "service": "AegisMesh"}

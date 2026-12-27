@@ -66,6 +66,18 @@ def create_app(config: Settings | None = None, *, clock: Callable[[], int] = now
             request, Problem(exc.status_code, "http_error", "Resource or method unavailable")
         )
 
+    @app.get("/", include_in_schema=False)
+    def root() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "service": "AegisMesh",
+            "health": "/health",
+            "docs": "/docs",
+            "openapi": "/openapi.json",
+            "api_prefix": "/api/v1",
+            "control_room": "http://127.0.0.1:3000",
+        }
+
     app.include_router(health.router)
     for router in (
         health.router,

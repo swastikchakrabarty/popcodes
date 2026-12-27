@@ -16,10 +16,12 @@ to `data/aegismesh.sqlite3`.
 
 ## Step 2 — Start Backend API & Next.js Control Room
 
-Terminal 1 (FastAPI API on `127.0.0.1:8000`):
+Terminal 1 (FastAPI API on `127.0.0.1:8000` — stop any stale listener on `:8000` first):
 ```bash
-AEGIS_DB_PATH=data/demo_aegismesh.sqlite3 .venv/bin/python -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+make dev-demo
 ```
+
+(Or directly: `AEGIS_DB_PATH=data/demo_aegismesh.sqlite3 .venv/bin/python -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000`)
 
 Terminal 2 (Next.js Control Room on `127.0.0.1:3000`):
 ```bash

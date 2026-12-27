@@ -15,6 +15,10 @@ migrate:
 dev: migrate
 	$(PY) -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 
+.PHONY: dev-demo
+dev-demo:
+	AEGIS_DB_PATH=data/demo_aegismesh.sqlite3 $(PY) -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+
 test:
 	$(PY) -m pytest -q
 
