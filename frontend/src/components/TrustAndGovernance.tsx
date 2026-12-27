@@ -51,24 +51,24 @@ export function buildTrustGraph(
       label: `${agent.agent_id} (${agent.reputation} bp · ${agent.status})`,
     },
     style: {
-      background: "#161c27",
-      color: agent.status === "REVOKED" ? "#ffb4ab" : "#dde2f2",
+      background: "#1d1b19",
+      color: agent.status === "REVOKED" ? "#fecaca" : "#e8e1dd",
       border:
         agent.status === "REVOKED"
-          ? "1px solid #ef4444"
+          ? "1px solid #f87171"
           : agent.reputation > 0
-            ? "1px solid #4edea3"
-            : "1px solid #3d494c",
-      borderRadius: 8,
+            ? "1px solid #34d399"
+            : "1px solid rgba(255,232,198,0.16)",
+      borderRadius: 12,
       fontSize: 11,
-      width: 220,
+      width: 225,
     },
   }));
 
   const edges: Edge[] = reviews.slice(0, 32).map((rev) => {
     const isUnverified = rev.rejection_reason === "UNVERIFIED_PAIR";
     const isSelfCluster = rev.self_cluster_penalized;
-    const stroke = rev.verified ? "#4edea3" : isSelfCluster ? "#ffb95f" : "#ef4444";
+    const stroke = rev.verified ? "#34d399" : isSelfCluster ? "#fbbf24" : "#f87171";
     return {
       id: rev.edge_id,
       source: rev.reviewer_id,
@@ -131,7 +131,7 @@ export function TrustAndGovernance({
     void Promise.all([
       aegisApi.getGovernanceReviews({ limit: 50, offset: 0 }),
       aegisApi.getGovernanceSlashes({ limit: 50, offset: 0 }),
-      Promise.all(agents.slice(0, 12).map((a) => aegisApi.getAgent(a.agent_id))),
+      Promise.all(agents.slice(0, 12).map((a) => a.agent_id ? aegisApi.getAgent(a.agent_id) : Promise.reject())),
     ])
       .then(([revPage, slashPage, fullAgents]) => {
         if (cancelled) return;
@@ -285,31 +285,31 @@ export function TrustAndGovernance({
 
   return (
     <div className="space-y-6">
-      <section className="aegis-panel p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3d494c]/55 pb-3">
+      <section className="aegis-glass p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(255,232,198,0.10)] pb-3">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#dde2f2]">
-              <Network className="h-4 w-4 text-[#4edea3]" />
+            <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#e8e1dd]">
+              <Network className="h-4 w-4 text-[#34d399]" />
               Trust Graph &amp; Stake Ledger
             </h2>
-            <p className="text-xs text-[#869397]">
-              Receipt-backed EigenTrust edges (green), unverified Sybil pairs (`UNVERIFIED_PAIR`,
-              dashed crimson), self-cluster penalties (dashed amber), and strict `stake_locked
+            <p className="text-xs text-[#9f8e7e]">
+              Receipt-backed EigenTrust edges (jade), unverified Sybil pairs (`UNVERIFIED_PAIR`,
+              dashed terracotta), self-cluster penalties (dashed honey), and strict `stake_locked
               &lt;= stake_total`.
             </p>
           </div>
-          <span className="font-mono text-xs tabular-nums text-[#bcc9cd]">
+          <span className="font-mono text-xs tabular-nums text-[#d7c3b2]">
             Edges: {reviews.length} · Slashes: {slashes.length}
           </span>
         </div>
 
         {!connected ? (
-          <p className="mt-4 rounded border border-dashed border-[#3d494c]/60 p-6 text-center text-xs text-[#869397]">
-            Disconnected / No Data
+          <p className="mt-4 rounded-xl border border-dashed border-[rgba(255,232,198,0.14)] bg-[#141210]/50 p-6 text-center text-xs text-[#9f8e7e]">
+            Standby mode · EigenTrust graph awaits backend uplink.
           </p>
         ) : (
           <div className="mt-4 space-y-4">
-            <div className="h-72 w-full overflow-hidden rounded-lg border border-[#3d494c]/55 bg-[#080e19]">
+            <div className="h-72 w-full overflow-hidden rounded-xl border border-[rgba(255,232,198,0.12)] bg-[#0b0a09]/90">
               <ReactFlow
                 nodes={graph.nodes}
                 edges={graph.edges}
@@ -322,49 +322,49 @@ export function TrustAndGovernance({
                   }
                 }}
               >
-                <Background color="#242a36" gap={18} />
+                <Background color="rgba(255,232,198,0.10)" gap={18} />
                 <Controls showInteractive={false} />
               </ReactFlow>
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div className="h-64 rounded-lg border border-[#3d494c]/55 bg-[#080e19] p-3">
-                <p className="mb-2 font-mono text-[11px] text-[#869397]">
+              <div className="aegis-glass-subtle h-64 p-3.5">
+                <p className="mb-2 font-mono text-[11px] text-[#9f8e7e]">
                   Collateral Invariant (Locked vs Free Stake)
                 </p>
                 {stakeChartData.length === 0 ? (
-                  <p className="text-xs text-[#869397]">No stake telemetry available.</p>
+                  <p className="text-xs text-[#9f8e7e]">No stake telemetry available.</p>
                 ) : (
                   <ResponsiveContainer width="100%" height="88%">
                     <BarChart data={stakeChartData}>
-                      <CartesianGrid stroke="#242a36" strokeDasharray="3 3" />
-                      <XAxis dataKey="agent_id" stroke="#869397" fontSize={11} />
-                      <YAxis stroke="#869397" fontSize={11} />
+                      <CartesianGrid stroke="rgba(255,232,198,0.08)" strokeDasharray="3 3" />
+                      <XAxis dataKey="agent_id" stroke="#9f8e7e" fontSize={11} />
+                      <YAxis stroke="#9f8e7e" fontSize={11} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#0d131f",
-                          borderColor: "#3d494c",
+                          backgroundColor: "#1d1b19",
+                          borderColor: "rgba(255,232,198,0.16)",
                           fontSize: "12px",
                         }}
                       />
                       <Legend wrapperStyle={{ fontSize: "11px" }} />
-                      <Bar dataKey="Locked" stackId="stake" fill="#ffb95f" />
-                      <Bar dataKey="Free" stackId="stake" fill="#4edea3" />
+                      <Bar dataKey="Locked" stackId="stake" fill="#fbbf24" />
+                      <Bar dataKey="Free" stackId="stake" fill="#34d399" />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
               </div>
 
-              <div className="h-64 rounded-lg border border-[#3d494c]/55 bg-[#080e19] p-3">
+              <div className="aegis-glass-subtle h-64 p-3.5">
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="font-mono text-[11px] text-[#869397]">
+                  <p className="font-mono text-[11px] text-[#9f8e7e]">
                     Reputation History (Basis Points)
                   </p>
                   <select
                     aria-label="Select agent reputation history"
                     value={selectedAgentId}
                     onChange={(e) => setSelectedAgentId(e.target.value)}
-                    className="rounded border border-[#3d494c]/70 bg-[#161c27] px-2 py-0.5 font-mono text-[11px] text-[#dde2f2]"
+                    className="rounded-lg border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-2 py-0.5 font-mono text-[11px] text-[#e8e1dd]"
                   >
                     {agents.map((a) => (
                       <option key={a.agent_id} value={a.agent_id}>
@@ -374,21 +374,21 @@ export function TrustAndGovernance({
                   </select>
                 </div>
                 {repChartData.length === 0 ? (
-                  <p className="text-xs text-[#869397]">No EigenTrust snapshots recorded yet.</p>
+                  <p className="text-xs text-[#9f8e7e]">No EigenTrust snapshots recorded yet.</p>
                 ) : (
                   <ResponsiveContainer width="100%" height="84%">
                     <LineChart data={repChartData}>
-                      <CartesianGrid stroke="#242a36" strokeDasharray="3 3" />
-                      <XAxis dataKey="seq" stroke="#869397" fontSize={11} />
-                      <YAxis domain={[0, 10000]} stroke="#869397" fontSize={11} />
+                      <CartesianGrid stroke="rgba(255,232,198,0.08)" strokeDasharray="3 3" />
+                      <XAxis dataKey="seq" stroke="#9f8e7e" fontSize={11} />
+                      <YAxis domain={[0, 10000]} stroke="#9f8e7e" fontSize={11} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#0d131f",
-                          borderColor: "#3d494c",
+                          backgroundColor: "#1d1b19",
+                          borderColor: "rgba(255,232,198,0.16)",
                           fontSize: "12px",
                         }}
                       />
-                      <Line type="monotone" dataKey="score_bp" stroke="#2fd9f4" strokeWidth={2} />
+                      <Line type="monotone" dataKey="score_bp" stroke="#f5b971" strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 )}
@@ -396,23 +396,23 @@ export function TrustAndGovernance({
             </div>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <div className="rounded-lg border border-[#3d494c]/55 bg-[#080e19] p-3">
-                <h3 className="font-mono text-xs font-semibold text-[#dde2f2]">
+              <div className="aegis-glass-subtle p-3.5">
+                <h3 className="font-mono text-xs font-semibold text-[#e8e1dd]">
                   Review Edges ({reviews.length})
                 </h3>
                 {reviews.length === 0 ? (
-                  <p className="mt-2 text-xs text-[#869397]">No peer review edges submitted.</p>
+                  <p className="mt-2 text-xs text-[#9f8e7e]">No peer review edges submitted.</p>
                 ) : (
                   <ul className="mt-2 space-y-1.5 font-mono text-[11px]">
                     {reviews.slice(0, 10).map((rev) => (
                       <li
                         key={rev.edge_id}
-                        className="flex items-center justify-between rounded border border-[#3d494c]/50 bg-[#161c27] px-2.5 py-1.5"
+                        className="flex items-center justify-between rounded-lg border border-[rgba(255,232,198,0.08)] bg-[#0b0a09]/80 px-2.5 py-1.5"
                       >
                         <span>
                           {rev.reviewer_id} -&gt; {rev.subject_id}
                         </span>
-                        <span className={rev.verified ? "text-[#4edea3]" : "text-[#ffb4ab]"}>
+                        <span className={rev.verified ? "text-[#34d399]" : "text-[#f87171]"}>
                           {rev.verified
                             ? `${rev.effective_weight_bp} bp`
                             : rev.rejection_reason ?? "REJECTED"}
@@ -423,25 +423,25 @@ export function TrustAndGovernance({
                 )}
               </div>
 
-              <div className="rounded-lg border border-[#3d494c]/55 bg-[#080e19] p-3">
-                <h3 className="font-mono text-xs font-semibold text-[#ffb4ab]">
+              <div className="aegis-glass-subtle p-3.5">
+                <h3 className="font-mono text-xs font-semibold text-[#f87171]">
                   Slash &amp; Defect Ledger ({slashes.length})
                 </h3>
                 {slashes.length === 0 ? (
-                  <p className="mt-2 text-xs text-[#869397]">Zero slash penalties recorded.</p>
+                  <p className="mt-2 text-xs text-[#9f8e7e]">Zero slash penalties recorded.</p>
                 ) : (
                   <ul className="mt-2 space-y-1.5 font-mono text-[11px]">
                     {slashes.slice(0, 10).map((s) => (
                       <li
                         key={s.slash_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#3d494c]/50 bg-[#161c27] px-2.5 py-1.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(255,232,198,0.08)] bg-[#0b0a09]/80 px-2.5 py-1.5"
                       >
                         <span>
                           {s.agent_id} ({s.severity} -{s.amount}) · defects={s.defect_count}
                         </span>
                         <div className="flex items-center gap-2">
                           <LifecycleBadge status={s.new_status} />
-                          <span className="text-[#869397]">{shortHash(s.slash_id)}</span>
+                          <span className="text-[#9f8e7e]">{shortHash(s.slash_id)}</span>
                         </div>
                       </li>
                     ))}
@@ -453,13 +453,13 @@ export function TrustAndGovernance({
         )}
       </section>
 
-      <section className="rounded-lg border border-[#ffb4ab]/35 bg-[#161c27] p-4">
-        <div className="border-b border-[#3d494c]/55 pb-3">
-          <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#dde2f2]">
-            <ShieldAlert className="h-4 w-4 text-[#ffb4ab]" />
+      <section className="aegis-glass border-[#f87171]/25 p-4">
+        <div className="border-b border-[rgba(255,232,198,0.10)] pb-3">
+          <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#e8e1dd]">
+            <ShieldAlert className="h-4 w-4 text-[#f87171]" />
             Human Governance Controls (`aegismesh.operator.v1`)
           </h2>
-          <p className="text-xs text-[#869397]">
+          <p className="text-xs text-[#9f8e7e]">
             Authenticated operator-signed controls (`kill/{targetAgentId}`, `freeze-network`,
             `unfreeze-network`, `recompute-trust`). Enrolled operator keys never touch the server.
           </p>
@@ -472,14 +472,14 @@ export function TrustAndGovernance({
               placeholder="Operator ID"
               value={operatorId}
               onChange={(e) => setOperatorId(e.target.value)}
-              className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 font-mono text-[#dde2f2]"
+              className="rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-2.5 py-1.5 font-mono text-[#e8e1dd]"
             />
             <input
               type="password"
               placeholder="Operator Ed25519 Private Seed"
               value={operatorKey}
               onChange={(e) => setOperatorKey(e.target.value)}
-              className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 font-mono text-[#dde2f2] sm:col-span-2"
+              className="rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-2.5 py-1.5 font-mono text-[#e8e1dd] sm:col-span-2"
             />
             <input
               type="number"
@@ -487,7 +487,7 @@ export function TrustAndGovernance({
               placeholder="Operator Nonce"
               value={operatorNonce}
               onChange={(e) => setOperatorNonce(Number.parseInt(e.target.value || "1", 10))}
-              className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 font-mono text-[#dde2f2]"
+              className="rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-2.5 py-1.5 font-mono text-[#e8e1dd]"
             />
           </div>
 
@@ -496,7 +496,7 @@ export function TrustAndGovernance({
               aria-label="Target agent for kill switch"
               value={targetAgentId}
               onChange={(e) => setTargetAgentId(e.target.value)}
-              className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 font-mono text-[#dde2f2]"
+              className="rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-2.5 py-1.5 font-mono text-[#e8e1dd]"
             >
               {agents.length === 0 ? (
                 <option value="scout_01">scout_01</option>
@@ -513,16 +513,16 @@ export function TrustAndGovernance({
               placeholder="Audit / incident reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="rounded border border-[#3d494c]/70 bg-[#080e19] px-2.5 py-1.5 text-[#dde2f2] sm:col-span-2"
+              className="rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-2.5 py-1.5 text-[#e8e1dd] sm:col-span-2"
             />
           </div>
 
-          <label className="flex items-center gap-2 font-mono text-[11px] text-[#ffb4ab]">
+          <label className="flex items-center gap-2 font-mono text-[11px] text-[#f87171]">
             <input
               type="checkbox"
               checked={confirmKill}
               onChange={(e) => setConfirmKill(e.target.checked)}
-              className="rounded border-[#3d494c] bg-[#080e19]"
+              className="rounded border-[rgba(255,232,198,0.2)] bg-[#141210]"
             />
             Confirm irreversible kill-switch action (`REVOKED` + key epoch bump + bid/lease purge)
           </label>
@@ -532,7 +532,7 @@ export function TrustAndGovernance({
               type="button"
               disabled={submitting || !confirmKill}
               onClick={() => void runOperatorAction("kill_agent")}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#ffb4ab]/55 bg-[#93000a]/35 px-3 py-1.5 font-mono text-xs font-semibold text-[#ffdad6] hover:bg-[#93000a]/55 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#f87171]/55 bg-[#93000a]/35 px-3 py-1.5 font-mono text-xs font-semibold text-[#fecaca] hover:bg-[#93000a]/55 disabled:opacity-40"
             >
               <Skull className="h-3.5 w-3.5" />
               Execute Kill Switch
@@ -542,7 +542,7 @@ export function TrustAndGovernance({
               type="button"
               disabled={submitting || Boolean(networkStatus?.frozen)}
               onClick={() => void runOperatorAction("freeze_network")}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#ffb95f]/55 bg-[#ffb95f]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#ffddb8] hover:bg-[#ffb95f]/25 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#fbbf24]/55 bg-[#fbbf24]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#fde68a] hover:bg-[#fbbf24]/25 disabled:opacity-40"
             >
               <Lock className="h-3.5 w-3.5" />
               Freeze Network
@@ -552,7 +552,7 @@ export function TrustAndGovernance({
               type="button"
               disabled={submitting || !networkStatus?.frozen}
               onClick={() => void runOperatorAction("unfreeze_network")}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#4edea3]/55 bg-[#4edea3]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#6ffbbe] hover:bg-[#4edea3]/25 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#34d399]/55 bg-[#34d399]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#6ee7b7] hover:bg-[#34d399]/25 disabled:opacity-40"
             >
               <Unlock className="h-3.5 w-3.5" />
               Unfreeze Network
@@ -562,7 +562,7 @@ export function TrustAndGovernance({
               type="button"
               disabled={submitting}
               onClick={() => void runOperatorAction("recompute_trust")}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#2fd9f4]/50 bg-[#2fd9f4]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#a2eeff] hover:bg-[#2fd9f4]/25 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#f5b971]/50 bg-[#f5b971]/15 px-3 py-1.5 font-mono text-xs font-semibold text-[#ffddb8] hover:bg-[#f5b971]/25 disabled:opacity-40"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Recompute EigenTrust
@@ -570,7 +570,7 @@ export function TrustAndGovernance({
           </div>
 
           {networkStatus && (
-            <p className="font-mono text-[11px] text-[#869397]">
+            <p className="font-mono text-[11px] text-[#9f8e7e]">
               Current freeze record updated at {formatMs(networkStatus.updated_at)}
             </p>
           )}
@@ -578,10 +578,10 @@ export function TrustAndGovernance({
           {opFeedback && (
             <p
               role="status"
-              className={`rounded border px-3 py-2 font-mono text-xs ${
+              className={`rounded-xl border px-3 py-2 font-mono text-xs ${
                 opFeedback.ok
-                  ? "border-[#4edea3]/45 bg-[#003824]/40 text-[#4edea3]"
-                  : "border-[#ffb4ab]/45 bg-[#93000a]/30 text-[#ffb4ab]"
+                  ? "border-[#34d399]/45 bg-[#102920]/60 text-[#6ee7b7]"
+                  : "border-[#f87171]/45 bg-[#3a1614]/60 text-[#fecaca]"
               }`}
             >
               {opFeedback.text}

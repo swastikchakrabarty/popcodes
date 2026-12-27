@@ -42,15 +42,15 @@ export function AegisCoreFallback({
   reason?: string;
   size?: "sm" | "md";
 }) {
-  const dim = size === "md" ? 64 : 44;
-  const strokePrimary = frozen ? "#ffb4ab" : connected ? "#2fd9f4" : "#869397";
-  const strokeSecondary = frozen ? "#ffb95f" : connected ? "#4edea3" : "#3d494c";
+  const dim = size === "md" ? 60 : 42;
+  const strokePrimary = frozen ? "#f87171" : connected ? "#f5b971" : "#d99242";
+  const strokeSecondary = frozen ? "#fbbf24" : connected ? "#34d399" : "#9f8e7e";
   return (
     <div
       data-testid="aegis-core-fallback"
       aria-label={`Aegis Core emblem fallback (${reason})`}
       title={`AegisMesh Trust Core (${reason})`}
-      className="relative flex items-center justify-center rounded-lg border border-[#3d494c]/60 bg-[#080e19]"
+      className="relative flex shrink-0 items-center justify-center rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 shadow-inner"
       style={{ width: dim, height: dim }}
     >
       <svg
@@ -64,7 +64,7 @@ export function AegisCoreFallback({
           points="24,4 41,14 41,34 24,44 7,34 7,14"
           stroke={strokePrimary}
           strokeWidth="1.75"
-          fill="#161c27"
+          fill="#1d1b19"
         />
         <ellipse
           cx="24"
@@ -79,7 +79,7 @@ export function AegisCoreFallback({
         <polygon
           points="24,13 33,24 24,35 15,24"
           fill={strokePrimary}
-          fillOpacity="0.22"
+          fillOpacity="0.24"
           stroke={strokePrimary}
           strokeWidth="1.5"
         />
@@ -137,7 +137,7 @@ function AegisCoreWebGLCanvas({
   const [contextLost, setContextLost] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const dim = size === "md" ? 64 : 44;
+  const dim = size === "md" ? 60 : 42;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -155,16 +155,16 @@ function AegisCoreWebGLCanvas({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
-    camera.position.set(0, 0.15, 4.1);
+    camera.position.set(0, 0.18, 4.2);
 
-    const ambient = new THREE.AmbientLight(0xdde2f2, 1.15);
+    const ambient = new THREE.AmbientLight(0xffddb8, 1.05);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(frozen ? 0xffb95f : 0x2fd9f4, 2.2);
+    const keyLight = new THREE.DirectionalLight(frozen ? 0xf87171 : 0xf5b971, 2.4);
     keyLight.position.set(3.2, 4.0, 4.5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(connected && !frozen ? 0x4edea3 : 0xef4444, 1.8, 12);
+    const rimLight = new THREE.PointLight(connected && !frozen ? 0x34d399 : 0xfbbf24, 1.7, 12);
     rimLight.position.set(-2.6, -2.2, 2.4);
     scene.add(rimLight);
 
@@ -185,7 +185,7 @@ function AegisCoreWebGLCanvas({
     const dom = renderer.domElement;
     dom.style.width = `${dim}px`;
     dom.style.height = `${dim}px`;
-    dom.setAttribute("aria-label", "AegisMesh 3D Trust Core");
+    dom.setAttribute("aria-label", "AegisMesh 3D Citadel Emblem");
     container.innerHTML = "";
     container.appendChild(dom);
 
@@ -217,8 +217,8 @@ function AegisCoreWebGLCanvas({
             const dt = Math.min(0.05, (now - last) / 1000);
             last = now;
             if (loadedGroup) {
-              loadedGroup.rotation.y += dt * (frozen ? 0.2 : 0.55);
-              loadedGroup.rotation.x = 0.26 + Math.sin(now * 0.0012) * 0.06;
+              loadedGroup.rotation.y += dt * (frozen ? 0.18 : 0.48);
+              loadedGroup.rotation.x = 0.26 + Math.sin(now * 0.0011) * 0.05;
             }
             renderer?.render(scene, camera);
             rafId = requestAnimationFrame(tick);
@@ -270,7 +270,7 @@ function AegisCoreWebGLCanvas({
     <div
       ref={containerRef}
       data-testid="aegis-core-webgl"
-      className={`relative overflow-hidden rounded-lg border border-[#3d494c]/60 bg-[#080e19] ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 ${className}`}
       style={{ width: dim, height: dim }}
     />
   );

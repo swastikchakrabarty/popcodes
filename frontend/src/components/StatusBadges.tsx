@@ -3,35 +3,35 @@
 import type { ExecutionStatus, Lifecycle, MemoStatus, Presence, TaskState } from "@/lib/types";
 
 const LIFECYCLE_STYLES: Record<Lifecycle, string> = {
-  ACTIVE: "border-[#4edea3]/45 bg-[#4edea3]/10 text-[#4edea3]",
-  PROBATION: "border-[#ffb95f]/45 bg-[#ffb95f]/10 text-[#ffb95f]",
+  ACTIVE: "border-[#34d399]/45 bg-[#34d399]/10 text-[#6ee7b7]",
+  PROBATION: "border-[#fbbf24]/45 bg-[#fbbf24]/10 text-[#fde68a]",
   QUARANTINED: "border-[#f97316]/55 bg-[#f97316]/15 text-[#fdba74]",
-  REVOKED: "border-[#ffb4ab]/50 bg-[#93000a]/35 text-[#ffb4ab]",
+  REVOKED: "border-[#f87171]/50 bg-[#93000a]/35 text-[#fecaca]",
 };
 
 const PRESENCE_STYLES: Record<Presence, string> = {
-  ONLINE: "border-[#2fd9f4]/45 bg-[#2fd9f4]/10 text-[#2fd9f4]",
-  BUSY: "border-indigo-400/45 bg-indigo-500/15 text-indigo-300",
-  DRAINING: "border-[#ffb95f]/45 bg-[#ffb95f]/10 text-[#ffddb8]",
-  OFFLINE: "border-[#3d494c]/70 bg-[#1a202b] text-[#869397]",
+  ONLINE: "border-[#f5b971]/45 bg-[#f5b971]/12 text-[#ffddb8]",
+  BUSY: "border-[#d99242]/50 bg-[#d99242]/15 text-[#f5b971]",
+  DRAINING: "border-[#fbbf24]/45 bg-[#fbbf24]/10 text-[#fde68a]",
+  OFFLINE: "border-[rgba(255,232,198,0.14)] bg-[#1d1b19]/80 text-[#9f8e7e]",
 };
 
 const TASK_STYLES: Record<TaskState, string> = {
-  DRAFT: "border-[#3d494c] bg-[#1a202b] text-[#bcc9cd]",
-  OPEN: "border-sky-400/45 bg-sky-500/10 text-sky-300",
-  BIDDING: "border-[#2fd9f4]/45 bg-[#2fd9f4]/10 text-[#a2eeff]",
-  ASSIGNED: "border-indigo-400/45 bg-indigo-500/10 text-indigo-300",
-  IN_PROGRESS: "border-[#ffb95f]/45 bg-[#ffb95f]/10 text-[#ffb95f]",
-  COMPLETED: "border-[#4edea3]/45 bg-[#4edea3]/10 text-[#4edea3]",
-  FAILED: "border-[#ffb4ab]/50 bg-[#93000a]/35 text-[#ffb4ab]",
-  CANCELLED: "border-[#3d494c]/70 bg-[#161c27] text-[#869397]",
-  EXPIRED: "border-orange-500/45 bg-orange-500/10 text-orange-300",
+  DRAFT: "border-[rgba(255,232,198,0.14)] bg-[#1d1b19] text-[#d7c3b2]",
+  OPEN: "border-[#f5b971]/40 bg-[#f5b971]/10 text-[#ffddb8]",
+  BIDDING: "border-[#d99242]/50 bg-[#d99242]/15 text-[#f5b971]",
+  ASSIGNED: "border-[#fbbf24]/45 bg-[#fbbf24]/12 text-[#fde68a]",
+  IN_PROGRESS: "border-[#fbbf24]/55 bg-[#fbbf24]/15 text-[#fbbf24]",
+  COMPLETED: "border-[#34d399]/45 bg-[#34d399]/10 text-[#6ee7b7]",
+  FAILED: "border-[#f87171]/50 bg-[#93000a]/35 text-[#fecaca]",
+  CANCELLED: "border-[rgba(255,232,198,0.12)] bg-[#141210] text-[#9f8e7e]",
+  EXPIRED: "border-orange-500/45 bg-orange-500/12 text-orange-300",
 };
 
 export function LifecycleBadge({ status }: { status: Lifecycle }) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${LIFECYCLE_STYLES[status]}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${LIFECYCLE_STYLES[status]}`}
     >
       {status}
     </span>
@@ -41,7 +41,7 @@ export function LifecycleBadge({ status }: { status: Lifecycle }) {
 export function PresenceBadge({ availability }: { availability: Presence }) {
   return (
     <span
-      className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${PRESENCE_STYLES[availability]}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${PRESENCE_STYLES[availability]}`}
     >
       {availability}
     </span>
@@ -49,9 +49,11 @@ export function PresenceBadge({ availability }: { availability: Presence }) {
 }
 
 export function TaskStatusBadge({ status }: { status: TaskState | string }) {
-  const cls = TASK_STYLES[status as TaskState] ?? "border-[#3d494c] bg-[#1a202b] text-[#bcc9cd]";
+  const cls =
+    TASK_STYLES[status as TaskState] ??
+    "border-[rgba(255,232,198,0.14)] bg-[#1d1b19] text-[#d7c3b2]";
   return (
-    <span className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] ${cls}`}>
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] ${cls}`}>
       {status}
     </span>
   );
@@ -60,19 +62,19 @@ export function TaskStatusBadge({ status }: { status: TaskState | string }) {
 export function MemoStatusBadge({ status }: { status: MemoStatus | ExecutionStatus | null }) {
   if (!status) {
     return (
-      <span className="inline-flex items-center rounded border border-[#3d494c] bg-[#161c27] px-2 py-0.5 font-mono text-[11px] text-[#869397]">
+      <span className="inline-flex items-center rounded-full border border-[rgba(255,232,198,0.12)] bg-[#141210] px-2.5 py-0.5 font-mono text-[11px] text-[#9f8e7e]">
         NO MEMO
       </span>
     );
   }
   const style =
     status === "COMPLETE" || status === "COMPLETED"
-      ? "border-[#4edea3]/45 bg-[#4edea3]/10 text-[#4edea3]"
+      ? "border-[#34d399]/45 bg-[#34d399]/10 text-[#6ee7b7]"
       : status === "INSUFFICIENT_EVIDENCE"
-        ? "border-[#ffb95f]/60 bg-[#ffb95f]/15 text-[#ffb95f]"
-        : "border-[#ffb4ab]/50 bg-[#93000a]/35 text-[#ffb4ab]";
+        ? "border-[#fbbf24]/60 bg-[#fbbf24]/15 text-[#fde68a]"
+        : "border-[#f87171]/50 bg-[#93000a]/35 text-[#fecaca]";
   return (
-    <span className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${style}`}>
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${style}`}>
       {status}
     </span>
   );

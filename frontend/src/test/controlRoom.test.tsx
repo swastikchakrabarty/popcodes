@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AegisCoreCanvas, AegisCoreErrorBoundary } from "@/components/AegisCoreCanvas";
+import { AegisMeshWorld3D } from "@/components/AegisMeshWorld3D";
 import { ControlRoomApp } from "@/components/ControlRoomApp";
 import {
   buildExecutionDagGraph,
@@ -169,8 +170,8 @@ describe("API Client Error States & SSE Frame Guard", () => {
   });
 });
 
-describe("Network Overview, Execution DAG, INSUFFICIENT_EVIDENCE & Governance UI", () => {
-  it("renders Disconnected / No Data offline banner and active freeze alert accurately", () => {
+describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance UI", () => {
+  it("renders sleek Uplink: Offline standby pill instead of raw error walls and active freeze alert", () => {
     const { rerender } = render(
       <NetworkOverview
         connected={false}
@@ -187,7 +188,8 @@ describe("Network Overview, Execution DAG, INSUFFICIENT_EVIDENCE & Governance UI
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getAllByText(/Disconnected \/ No Data/i).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("world-uplink-pill")).toHaveTextContent(/Uplink: Offline/i);
+    expect(screen.getAllByText(/Standby/i).length).toBeGreaterThan(0);
 
     rerender(
       <NetworkOverview
@@ -717,5 +719,37 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
     await waitFor(() => {
       expect(screen.queryByTestId("inspector-drawer")).not.toBeInTheDocument();
     });
+
+    const miniToggle = screen.getByRole("button", { name: /Mini 3D: Off/i });
+    fireEvent.click(miniToggle);
+    expect(screen.getByRole("button", { name: /Mini 3D: On/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /New Contract Audit/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Signed Contract Submission Console/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders 2D isometric diorama fallback with clickable stations in offline standby mode", () => {
+    const onSelect = vi.fn();
+    render(
+      <AegisMeshWorld3D
+        connected={false}
+        frozen={false}
+        agents={[makeListing("scout_01")]}
+        tasks={[makeTask("audit_1")]}
+        events={[]}
+        ledgerHead={{ sequence_number: 12, event_hash: "a".repeat(64) }}
+        onSelectStation={onSelect}
+      />,
+    );
+
+    expect(screen.getByTestId("aegis-world-fallback")).toBeInTheDocument();
+    expect(screen.getByTestId("world-uplink-pill")).toHaveTextContent(/Uplink: Offline/i);
+
+    fireEvent.click(screen.getByRole("button", { name: /Discovery Arena/i }));
+    expect(onSelect).toHaveBeenCalledWith("auctions");
+    fireEvent.click(screen.getByRole("button", { name: /Hash-Chained Ledger/i }));
+    expect(onSelect).toHaveBeenCalledWith("replay");
   });
 });

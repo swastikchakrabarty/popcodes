@@ -1,6 +1,7 @@
 "use client";
 
-import { Activity, AlertTriangle, Database, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { motion } from "framer-motion";
+import { Activity, Database, RefreshCw, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
 
 import type { StreamStatus } from "@/lib/stream";
@@ -13,6 +14,7 @@ import type {
   TaskSpec,
   Verification,
 } from "@/lib/types";
+import { AegisMeshWorld3D, type DioramaStationId } from "./AegisMeshWorld3D";
 import { formatMs, shortHash } from "./StatusBadges";
 
 interface NetworkOverviewProps {
@@ -29,13 +31,15 @@ interface NetworkOverviewProps {
   streamStatus: StreamStatus;
   malformedStreamCount: number;
   onRefresh: () => void;
+  onSelectStation?: (station: DioramaStationId) => void;
+  forceFallback3D?: boolean;
 }
 
 const STREAM_BADGE: Record<StreamStatus, string> = {
-  live: "border-[#4edea3]/45 bg-[#4edea3]/10 text-[#4edea3]",
-  connecting: "border-[#2fd9f4]/45 bg-[#2fd9f4]/10 text-[#2fd9f4]",
-  reconnecting: "border-[#ffb95f]/45 bg-[#ffb95f]/10 text-[#ffb95f]",
-  disconnected: "border-[#ffb4ab]/50 bg-[#93000a]/35 text-[#ffb4ab]",
+  live: "border-[#34d399]/45 bg-[#34d399]/10 text-[#6ee7b7]",
+  connecting: "border-[#f5b971]/45 bg-[#f5b971]/10 text-[#ffddb8]",
+  reconnecting: "border-[#fbbf24]/45 bg-[#fbbf24]/10 text-[#fde68a]",
+  disconnected: "border-[#f5b971]/40 bg-[#292017]/80 text-[#f5b971]",
 };
 
 function KpiSparkline({
@@ -49,18 +53,18 @@ function KpiSparkline({
 }) {
   if (data.length < 2) {
     return (
-      <div className="mt-2 flex h-7 items-center border-t border-dashed border-[#3d494c]/40 pt-1 font-mono text-[10px] text-[#869397]">
-        {data.length === 1 ? `1 data point (${data[0].val})` : "Awaiting series telemetry"}
+      <div className="mt-2.5 flex h-7 items-center border-t border-dashed border-[rgba(255,232,198,0.10)] pt-1 font-mono text-[10px] text-[#9f8e7e]">
+        {data.length === 1 ? `1 point (${data[0].val})` : "Standby · Awaiting telemetry"}
       </div>
     );
   }
   return (
-    <div className="mt-2 h-8 w-full">
+    <div className="mt-2.5 h-8 w-full">
       <ResponsiveContainer width="100%" height={32}>
         <AreaChart data={data} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.35} />
+              <stop offset="5%" stopColor={color} stopOpacity={0.38} />
               <stop offset="95%" stopColor={color} stopOpacity={0.02} />
             </linearGradient>
           </defs>
@@ -68,7 +72,7 @@ function KpiSparkline({
             type="monotone"
             dataKey="val"
             stroke={color}
-            strokeWidth={1.6}
+            strokeWidth={1.7}
             fill={`url(#${id})`}
             isAnimationActive={false}
           />
@@ -92,6 +96,8 @@ export function NetworkOverview({
   streamStatus,
   malformedStreamCount,
   onRefresh,
+  onSelectStation,
+  forceFallback3D = false,
 }: NetworkOverviewProps) {
   const onlineAgents = agents.filter(
     (a) => a.availability === "ONLINE" || a.availability === "BUSY",
@@ -105,7 +111,6 @@ export function NetworkOverview({
   ).length;
   const completedTasks = tasks.filter((t) => t.status === "COMPLETED").length;
 
-  // Real telemetry series strictly derived from live API responses.
   const trustSeries = connected
     ? agents.slice(0, 12).map((a, idx) => ({ idx, val: a.reputation }))
     : [];
@@ -123,32 +128,35 @@ export function NetworkOverview({
     : [];
 
   return (
-    <section aria-label="Network Overview" className="space-y-3">
-      <div className="aegis-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <section aria-label="Network Overview" className="space-y-4">
+      {/* Header strip + controls */}
+      <div className="aegis-glass flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#2fd9f4]/40 bg-[#2fd9f4]/10 text-[#2fd9f4]">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#f5b971]/40 bg-[#f5b971]/12 text-[#f5b971]">
+            <Sparkles className="h-4.5 w-4.5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-display text-base font-semibold tracking-tight text-[#dde2f2]">
-                AegisMesh Control Room
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-base font-semibold tracking-tight text-[#e8e1dd]">
+                AegisMesh Citadel Telemetry
               </h1>
-              <span className="rounded border border-[#3d494c]/70 bg-[#080e19] px-1.5 py-0.5 font-mono text-[10px] text-[#bcc9cd]">
-                v1 / PHASE 1-6
+              <span className="rounded-full border border-[rgba(255,232,198,0.14)] bg-[#141210]/80 px-2 py-0.5 font-mono text-[10px] text-[#d7c3b2]">
+                v1 · ZERO-TRUST AUDIT MESH
               </span>
             </div>
-            <p className="text-xs text-[#869397]">
+            <p className="text-xs text-[#9f8e7e]">
               {connected && health
-                ? `Connected to ${health.service} (${health.status})`
-                : "Disconnected / No Data"}
+                ? `Authenticated uplink to ${health.service} (${health.status})`
+                : errorMessage
+                  ? `Uplink Offline — ${errorMessage}`
+                  : "Standby mode — awaiting backend uplink"}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs ${STREAM_BADGE[streamStatus]}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs ${STREAM_BADGE[streamStatus]}`}
           >
             <Activity className="h-3.5 w-3.5" />
             SSE: {streamStatus.toUpperCase()}
@@ -158,132 +166,147 @@ export function NetworkOverview({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#3d494c]/70 bg-[#1a202b] px-3 py-1.5 text-xs font-medium text-[#dde2f2] transition hover:border-[#2fd9f4]/60 hover:text-[#a2eeff] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#211f1d]/80 px-3.5 py-1.5 text-xs font-medium text-[#e8e1dd] transition hover:border-[#f5b971]/55 hover:text-[#ffddb8] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh Telemetry
+            Sync Mesh
           </button>
         </div>
       </div>
 
-      {!connected && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-lg border border-[#ffb4ab]/45 bg-[#93000a]/25 px-4 py-3 text-[#ffdad6]"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ffb4ab]" />
-          <div className="text-xs">
-            <p className="font-semibold">Disconnected / No Data</p>
-            <p className="mt-0.5 text-[#ffb4ab]/90">
-              {errorMessage ??
-                "FastAPI backend did not respond. Start `make dev` or set AEGIS_API_ORIGIN; no synthetic fallback data is shown."}
-            </p>
-          </div>
-        </div>
-      )}
-
       {networkStatus?.frozen && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#ffb4ab]/70 bg-[#93000a]/40 px-4 py-3 text-[#ffdad6]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f87171]/60 bg-[#3a1614]/75 px-4 py-3 text-[#fecaca] backdrop-blur-xl"
         >
           <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#ffb4ab]" />
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#f87171]" />
             <div>
-              <p className="font-mono text-xs font-bold tracking-wider text-[#ffdad6]">
+              <p className="font-mono text-xs font-bold tracking-wider text-[#fecaca]">
                 NETWORK FROZEN BY OPERATOR GOVERNANCE (HTTP 423 ON WRITES)
               </p>
-              <p className="mt-0.5 text-xs text-[#ffb4ab]">
+              <p className="mt-0.5 text-xs text-[#fecaca]/90">
                 Reason: {networkStatus.reason ?? "Emergency containment"} · By{" "}
                 <span className="font-mono">{networkStatus.updated_by ?? "operator"}</span> ·{" "}
                 {formatMs(networkStatus.updated_at)}
               </p>
             </div>
           </div>
-          <span className="rounded border border-[#ffb4ab]/50 bg-[#080e19]/60 px-2.5 py-1 font-mono text-[11px] text-[#ffdad6]">
+          <span className="rounded-full border border-[#f87171]/50 bg-[#141210]/70 px-3 py-1 font-mono text-[11px] text-[#fecaca]">
             READ FORENSICS ACTIVE
           </span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="aegis-panel p-3.5">
-          <div className="flex items-center justify-between text-xs text-[#bcc9cd]">
+      {/* Centerpiece 3D Isometric World Diorama */}
+      <AegisMeshWorld3D
+        connected={connected}
+        frozen={Boolean(networkStatus?.frozen)}
+        agents={agents}
+        tasks={tasks}
+        events={events}
+        ledgerHead={ledgerHead}
+        onSelectStation={onSelectStation}
+        forceFallback={forceFallback3D}
+      />
+
+      {/* Frosted Glass KPI Strip */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.16 }}
+          className="aegis-glass p-4"
+        >
+          <div className="flex items-center justify-between text-xs text-[#d7c3b2]">
             <span>Governance State</span>
-            <ShieldAlert className="h-4 w-4 text-[#869397]" />
+            <ShieldAlert className="h-4 w-4 text-[#f5b971]" />
           </div>
           <p
             className={`mt-1.5 font-mono text-lg font-semibold tabular-nums ${
               !connected || !networkStatus
-                ? "text-[#869397]"
+                ? "text-[#f5b971]"
                 : networkStatus.frozen
-                  ? "text-[#ffb4ab]"
-                  : "text-[#4edea3]"
+                  ? "text-[#f87171]"
+                  : "text-[#34d399]"
             }`}
           >
             {!connected || !networkStatus
-              ? "Disconnected / No Data"
+              ? "Standby"
               : networkStatus.frozen
                 ? "FROZEN (423)"
                 : "OPERATIONAL"}
           </p>
-          <p className="mt-1 truncate text-xs text-[#869397]">
-            {networkStatus?.reason ? `Last action: ${networkStatus.reason}` : "No active incident lock"}
+          <p className="mt-1 truncate text-xs text-[#9f8e7e]">
+            {networkStatus?.reason
+              ? `Last action: ${networkStatus.reason}`
+              : connected
+                ? "No active incident lock"
+                : "Awaiting backend governance check"}
           </p>
-          <KpiSparkline data={stakeSeries} color="#ffb95f" id="kpiStakeGrad" />
-        </div>
+          <KpiSparkline data={stakeSeries} color="#fbbf24" id="kpiStakeGrad" />
+        </motion.div>
 
-        <div className="aegis-panel p-3.5">
-          <div className="flex items-center justify-between text-xs text-[#bcc9cd]">
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.16 }}
+          className="aegis-glass p-4"
+        >
+          <div className="flex items-center justify-between text-xs text-[#d7c3b2]">
             <span>Hash-Chained Ledger</span>
-            <Database className="h-4 w-4 text-[#869397]" />
+            <Database className="h-4 w-4 text-[#f5b971]" />
           </div>
-          <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#dde2f2]">
-            {!connected || !ledgerHead
-              ? "Disconnected / No Data"
-              : `Seq #${ledgerHead.sequence_number}`}
+          <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#e8e1dd]">
+            {!connected || !ledgerHead ? "Standby" : `Seq #${ledgerHead.sequence_number}`}
           </p>
-          <p className="mt-1 truncate font-mono text-xs text-[#869397]">
+          <p className="mt-1 truncate font-mono text-xs text-[#9f8e7e]">
             {verification
               ? verification.valid
-                ? `VALID (${verification.verified_count} verified) · ${shortHash(ledgerHead?.event_hash)}`
+                ? `VALID (${verification.verified_count}) · ${shortHash(ledgerHead?.event_hash)}`
                 : `BROKEN @ #${verification.first_invalid ?? "?"}`
-              : "Chain unverified"}
+              : "Awaiting genesis verification"}
           </p>
-          <KpiSparkline data={ledgerSeries} color="#2fd9f4" id="kpiLedgerGrad" />
-        </div>
+          <KpiSparkline data={ledgerSeries} color="#f5b971" id="kpiLedgerGrad" />
+        </motion.div>
 
-        <div className="aegis-panel p-3.5">
-          <div className="flex items-center justify-between text-xs text-[#bcc9cd]">
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.16 }}
+          className="aegis-glass p-4"
+        >
+          <div className="flex items-center justify-between text-xs text-[#d7c3b2]">
             <span>Registered Agents</span>
-            <Activity className="h-4 w-4 text-[#869397]" />
+            <Activity className="h-4 w-4 text-[#34d399]" />
           </div>
-          <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#dde2f2]">
-            {!connected ? "Disconnected / No Data" : `${onlineAgents} / ${agents.length} online`}
+          <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#e8e1dd]">
+            {!connected ? "Standby" : `${onlineAgents} / ${agents.length} online`}
           </p>
-          <p className="mt-1 font-mono text-xs text-[#869397]">
+          <p className="mt-1 font-mono text-xs text-[#9f8e7e]">
             {connected
               ? `Probation: ${probationAgents} · Quarantined/Revoked: ${revokedOrQuarantined}`
-              : "Awaiting registry telemetry"}
+              : "Registry vault standing by"}
           </p>
-          <KpiSparkline data={trustSeries} color="#4edea3" id="kpiTrustGrad" />
-        </div>
+          <KpiSparkline data={trustSeries} color="#34d399" id="kpiTrustGrad" />
+        </motion.div>
 
-        <div className="aegis-panel p-3.5">
-          <div className="flex items-center justify-between text-xs text-[#bcc9cd]">
+        <motion.div
+          whileHover={{ y: -2 }}
+          transition={{ duration: 0.16 }}
+          className="aegis-glass p-4"
+        >
+          <div className="flex items-center justify-between text-xs text-[#d7c3b2]">
             <span>Contract Tasks</span>
-            <ShieldCheck className="h-4 w-4 text-[#869397]" />
+            <ShieldCheck className="h-4 w-4 text-[#f5b971]" />
           </div>
-          <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#dde2f2]">
-            {!connected ? "Disconnected / No Data" : `${tasks.length} total`}
+          <p className="mt-1.5 font-mono text-lg font-semibold tabular-nums text-[#e8e1dd]">
+            {!connected ? "Standby" : `${tasks.length} total`}
           </p>
-          <p className="mt-1 font-mono text-xs text-[#869397]">
+          <p className="mt-1 font-mono text-xs text-[#9f8e7e]">
             {connected
               ? `Active: ${activeTasks} · Completed: ${completedTasks}`
-              : "Awaiting task index"}
+              : "Audit pipeline standing by"}
           </p>
-          <KpiSparkline data={taskSeries} color="#a2eeff" id="kpiTaskGrad" />
-        </div>
+          <KpiSparkline data={taskSeries} color="#d99242" id="kpiTaskGrad" />
+        </motion.div>
       </div>
     </section>
   );

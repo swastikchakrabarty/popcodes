@@ -1,17 +1,18 @@
-# AegisMesh Control Room (Phase 5 & Phase 6 Executive UI)
+# AegisMesh Control Room (Phase 5 & Phase 6 Showcase UI)
 
 The AegisMesh Control Room (`frontend/`) is a Next.js 15 App Router + strict TypeScript +
-Tailwind CSS dashboard providing real-time cryptographic visibility across AegisMesh.
-Every metric, graph edge, claim span, and audit trace originates from FastAPI `/api/v1`
-responses or `/api/v1/ledger/stream` Server-Sent Events (SSE). When the backend is
-offline, every panel explicitly displays **`Disconnected / No Data`** instead of fallback
-or synthetic statistics.
+Tailwind CSS architectural control room designed around a **3D Isometric Citadel Diorama**
+and **Warm Smoked Frosted Glass** material system. Every metric, graph edge, claim span,
+and audit trace originates from FastAPI `/api/v1` responses or `/api/v1/ledger/stream`
+Server-Sent Events (SSE). When the backend is offline, the 3D diorama smoothly idles in
+warm amber standby mode with a compact **`Uplink: Offline`** pill instead of raw error
+walls across dashboard panels.
 
 ## Topology & Proxy Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Browser (Control Room :3000)"]
+    Browser["Browser (Control Room :3000 · Three.js + Frosted Glass)"]
     Browser -->|"Client Ed25519 signing (@noble/ed25519)"| ClientSign["Canonical JSON SHA-256 Digest (memory-only keys)"]
     ClientSign -->|"POST signed envelopes"| NextProxy["Next.js Runtime Proxy (/api/[...path], /health -> AEGIS_API_ORIGIN)"]
     Browser -->|"GET + EventSource SSE"| NextProxy
@@ -19,99 +20,92 @@ flowchart LR
     API --> SQLite[(SQLite WAL · Hash-Chained Ledger)]
 ```
 
-## Stitch MCP Design System & Token Mapping
+## Stitch MCP Design System & Warm Glass Token Mapping
 
 Generated via **Stitch MCP** (`stitch:create_design_system` + `stitch:update_design_system`,
-project `projects/745825082659790365`, asset `assets/217268038036646643`, display name
-`"AegisMesh Zero-Trust Control Room Dark"`) and mapped directly into CSS custom properties in
-[globals.css](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/globals.css)
+project `projects/745825082659790365`, asset `assets/10206441810832210129`, display name
+`"AegisMesh Warm Obsidian & Champagne Amber Glass"`) and mapped directly into CSS custom
+properties in [globals.css](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/globals.css)
 and [layout.tsx](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/layout.tsx):
 
-| Stitch Role | Resolved Hex | CSS Variable | Control Room Usage |
+| Stitch / Semantic Token | Resolved Value | CSS Variable | Control Room Usage |
 | --- | --- | --- | --- |
-| `surface_container_lowest` | `#080e19` | `--stitch-surface-lowest` | Root canvas background & dense table backing |
-| `background` / `surface` | `#0d131f` | `--stitch-background` | Primary left navigation rail & slide-over drawer ground |
-| `surface_container_low` | `#161c27` | `--stitch-surface-low` | `.aegis-panel` cards & master-detail containers |
-| `surface_container` | `#1a202b` | `--stitch-surface` | Selected table row & elevated inspector headers |
-| `outline_variant` | `#3d494c` | `--stitch-outline-variant` | 1px institutional hairline borders |
-| `outline` | `#869397` | `--stitch-outline` | Secondary labels & metadata timestamps |
-| `on_surface` | `#dde2f2` | `--stitch-on-surface` | Primary crisp dark-mode foreground copy |
-| `primary` | `#2fd9f4` | `--stitch-primary` | Active rail highlight, telemetry accents, ledger head |
-| `secondary` | `#4edea3` | `--stitch-secondary` | `ACTIVE` / `PASS` / verified co-task receipts |
-| `tertiary` | `#ffb95f` | `--stitch-tertiary` | `PROBATION` / `CHALLENGED` / retry edges / locked stake |
-| `error` / `error_container` | `#ffb4ab` / `#93000a` | `--stitch-error` | `REVOKED` / `FAIL` / `UNVERIFIED_PAIR` / `423 FROZEN` alerts |
+| `surface_container_lowest` | `#100e0c` / `#0b0a09` | `--aegis-ground-start` | Warm obsidian-espresso atmospheric canvas |
+| `background` / radial glow | `#141210` + amber/copper/jade pools | `--aegis-ground-end` | Radial lighting beneath smoked glass cards |
+| `.aegis-glass` | `rgba(28, 25, 22, 0.56)` + `blur(22px) saturate(140%)` | `--aegis-glass-bg` | Frosted rail, command bar, KPI cards, subsystem views |
+| `outline_variant` / hairline | `rgba(255, 232, 198, 0.10)` | `--aegis-glass-border` | Crisp 1px champagne specular rim highlights |
+| `primary` (Champagne Amber) | `#f5b971` / `#f7bb73` / `#d99242` | `--aegis-amber` | Active rail glow, citadel rings, auction scores |
+| `secondary` (Soft Jade Emerald) | `#34d399` / `#45dfa4` | `--aegis-jade` | `ACTIVE`, `PASS`, `ONLINE`, verified co-task receipts |
+| `tertiary` (Warm Honey) | `#fbbf24` / `#f9bd22` | `--aegis-honey` | `PROBATION`, `CHALLENGED`, retry edges, locked stake |
+| `error` (Terracotta Rose) | `#f87171` / `#ffb4ab` | `--aegis-rose` | `QUARANTINED`, `REVOKED`, `UNVERIFIED_PAIR`, `423 FROZEN` |
 
-Typography stack: `Space Grotesk` (`--font-display`), `Inter` (`--font-body`), and
-`JetBrains Mono` (`--font-mono`, `tabular-nums` for ledger sequences, basis points, and
-stake bounds) with local system font fallbacks so offline `next build` requires zero external
-Google Fonts network calls.
+Typography stack: `Plus Jakarta Sans` / `Inter` (`--font-display`, `--font-body`) paired with
+`JetBrains Mono` (`--font-mono`, `tabular-nums` strictly for hashes, span offsets, and basis
+points) with zero external font network fetches during offline CI builds.
 
-## Blender 3D Asset & WebGL Guard (`AegisCoreCanvas.tsx`)
+## Blender 3D Assets & Interactive Isometric World (`AegisMeshWorld3D.tsx`)
 
-- **Asset Path**: [aegis_core.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/aegis_core.glb)
-- **Provenance**: Generated cleanly via headless local Blender **5.3.1**
+- **Baked GLB Assets** (total payload **69,660 bytes < 150 KB**):
+  - [aegis_core.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/aegis_core.glb):
+    `456` vertices, `896` triangles, `49,056` bytes — warm obsidian hexagonal armor crest,
+    champagne amber crystalline core, dual gold orbital rings, and 3 jade verifier nodes.
+  - [station_pedestal.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/station_pedestal.glb):
+    `192` vertices, `380` triangles, `20,604` bytes — octagonal obsidian/brass pedestal cloned
+    across the 4 orbiting subsystem stations.
+- **Provenance**: Generated offline via local headless Blender **5.3.1**
   (`/home/jiniii/Applications/blender-5.3.1-linux-x64/blender --background --python ...`)
-  using `bmesh` + PBR `BSDF_PRINCIPLED` materials (metallic obsidian hexagonal crest cage,
-  emissive cyan octagonal core, titanium orbital ring, emerald verifier nodes). `blender-mcp`
-  (`localhost:9876`) was offline/outdated on the host (`expected protocol 23`), so headless
-  Blender `5.3.1` executed the export offline directly.
-- **Mesh & Export Specs**:
-  - Vertices: `264`
-  - Triangles: `512`
-  - Binary Size: `32,608` bytes
-  - Normals recalculated outward (`normals_make_consistent(inside=False)`), transforms applied,
-    and Draco compression intentionally **disabled** (`export_draco_mesh_compression_enable=False`)
-    so `three/examples/jsm/loaders/GLTFLoader.js` parses the GLB offline without fetching external
-    WASM/Draco decoders.
-- **Runtime Safety**:
-  - Wrapped in React `AegisCoreErrorBoundary` (`componentDidCatch` degrades to static vector SVG).
-  - Pre-checks WebGL capability (`webgl2` / `webgl`) before creating `THREE.WebGLRenderer`.
-  - Handles `webglcontextlost` (`ev.preventDefault()`) and `webglcontextrestored`, caps
-    `devicePixelRatio` at `1.5`, honors `prefers-reduced-motion: reduce`, and disposes all
-    geometries, materials, animation frames, and renderer resources on unmount.
-  - Docker builds preserve `public/assets/aegis_core.glb` via `COPY ... /app/frontend/public ./public`
+  because `blender-mcp` (`localhost:9876`) was offline/outdated on the host (`expected protocol 23`).
+  Normals were recalculated outward, transforms baked, and Draco compression disabled so
+  `GLTFLoader` parses completely offline with zero external decoder requests.
+- **Interactive 3D Isometric World (`AegisMeshWorld3D.tsx`)**:
+  - **Central Citadel Core** (`aegis_core.glb` + counter-rotating metallic champagne gold rings +
+    emissive intensity bound to freeze/standby state).
+  - **4 Clickable Orbiting Stations** (raycasted 3D hit volumes + accessible HUD station cards):
+    1. *Registry Vault*: agent monolith pillars colored by `ACTIVE`/`PROBATION`/`REVOKED` state.
+    2. *Discovery Arena*: tiered floating golden bid cards & candidate metrics.
+    3. *Audit DAG Bridge*: `scout_01 -> verifier_01 -> synthesizer_01` prism nodes with curved
+       Bezier light-packet conduits and amber/rose alert shield pulses.
+    4. *Hash-Chained Ledger*: stacking crystalline ledger blocks illuminating on sequence progress.
+  - **Vega 8 & Low-RAM Optimization**: Caps DPR at `1.5`, uses procedural canvas radial contact
+    shadows (avoiding dynamic shadow map fillrate overhead), clamps `OrbitControls` polar angles
+    (`0.45`–`1.15` rad), honors `prefers-reduced-motion: reduce`, wraps WebGL in `World3DErrorBoundary`
+    with `webglcontextlost`/`webglcontextrestored` handling, and falls back to `AegisWorld2DFallback`
+    (clean isometric vector diorama with clickable stations & `Uplink: Offline` standby pill).
+  - Docker builds preserve `public/assets/*.glb` via `COPY ... /app/frontend/public ./public`
     in [Dockerfile.frontend](file:///home/jiniii/Desktop/hackathon/popcodes/Dockerfile.frontend).
 
-## Executive Layout & Motion Architecture
+## Glassmorphic Layout & Control Room Views
 
-1. **Sticky Collapsible Left Rail & Command Header** (`ControlRoomApp.tsx`): CRM-inspired master
-   layout with Framer Motion `<MotionConfig reducedMotion="user">`, shared-element `layoutId`
-   active tab indicator, global command search filter across agents/tasks/events, and
-   `devIndicators: false` in `frontend/next.config.ts` to keep production/dev screenshots free of
-   floating Next.js badges.
-2. **Slide-Over Forensic Inspector Drawer** (`InspectorDrawer.tsx`): Inspects Ed25519 public
-   keys, key epochs, capability leases, exact UTF-8 claim span bounds `[start_offset..end_offset]`,
-   verdict flags, co-task receipt hashes, candidate basis-point breakdowns, and redacted ledger
-   event JSON payloads without leaving the workspace.
-3. **Network Overview & Sparklines** (`NetworkOverview.tsx`): Live `/health` connectivity banner,
-   operator freeze alert (`423 network_frozen`), ledger head sequence & chain verification status,
-   and compact Recharts micro-sparklines fed strictly from live backend arrays (never synthetic).
-4. **Agent Registry & Capability Explorer** (`RegistryAndCapabilities.tsx`): Master-detail
-   table separating `ACTIVE | PROBATION | QUARANTINED | REVOKED` lifecycle from
-   `ONLINE | BUSY | OFFLINE | DRAINING` presence with filters, sorting, pagination, and drawer
-   triggers alongside schema hash & lease expiration tables.
-5. **Discovery Auction Inspector** (`DiscoveryAuctionInspector.tsx`): Recharts basis-point
-   component breakdown, deterministic 5-level tie-break summary, clickable ranked alternates,
-   and machine-readable `why_rejected` reasons.
-6. **Live Execution DAG & Risk Memorandum** (`ExecutionDagAndContracts.tsx`): Interactive
-   `@xyflow/react` topology (`scout -> verifier -> synthesizer`), `CONTRADICTION_RETRY` dashed
-   loop, backup failover node, clickable claim spans, `INSUFFICIENT_EVIDENCE` callouts, and
-   client-side Ed25519 `POST /api/v1/tasks` & `POST /api/v1/tasks/{task_id}/execute`.
-7. **Trust Graph, Stake Ledger & Human Governance** (`TrustAndGovernance.tsx`): Interactive
-   React Flow review graph (`UNVERIFIED_PAIR`, `SELF_CLUSTER_PENALTY`), Recharts
-   `stake_locked <= stake_total` and `ReputationHistory` charts, `SlashEvent` ledger, and
-   authenticated `aegismesh.operator.v1` kill-switch / freeze / recompute controls.
-8. **Replay & Security Event Feed** (`ReplayAndEventFeed.tsx`): Full `/api/v1/trace/{task_id}/replay`
-   hash-chain verifier + live `/api/v1/ledger/stream` SSE feed with exponential backoff reconnect,
-   category filtering, malformed frame guards, and click-to-inspect event forensics.
+1. **Collapsible Frosted Left Rail & Command Bar** (`ControlRoomApp.tsx`): Sticky smoked-glass
+   sidebar with Framer Motion `<MotionConfig reducedMotion="user">` active indicator, unclipped
+   ledger head & protocol pill footer, global search filter, `Mini 3D: On/Off` toggle, live SSE
+   pulse badge, **"New Contract Audit"** jump action, and **Operator Controls** menu.
+2. **Hero KPI Strip & Sparklines** (`NetworkOverview.tsx`): Warm amber/jade Recharts sparklines
+   backed strictly by live backend telemetry arrays (`Standby` indicators when offline) plus
+   compact `AegisMeshWorld3D` hero.
+3. **Agent Registry, Identity Cards & Capability Explorer** (`RegistryAndCapabilities.tsx`):
+   Master-detail directory table separating lifecycle and presence, opening `InspectorDrawer`
+   for Ed25519 keys, key epochs, and capability leases.
+4. **Discovery Auction Inspector** (`DiscoveryAuctionInspector.tsx`): Recharts basis-point
+   component bar chart, deterministic 5-level tie-break summary, clickable ranked alternates,
+   and `why_rejected` reasons.
+5. **Audit DAG, Contract Submission & Risk Memorandum** (`ExecutionDagAndContracts.tsx`):
+   React Flow execution DAG (`scout -> verifier -> synthesizer`), `CONTRADICTION_RETRY` dashed
+   loop, backup failover node, clickable claim spans `[start_offset..end_offset]`,
+   `INSUFFICIENT_EVIDENCE` callouts, and client-side Ed25519 task creation/execution.
+6. **Trust Graph, Stake Ledger & Governance Controls** (`TrustAndGovernance.tsx`): Interactive
+   EigenTrust review graph (`UNVERIFIED_PAIR`, `SELF_CLUSTER_PENALTY`), `stake_locked <= stake_total`
+   and `ReputationHistory` charts, slash log, and `aegismesh.operator.v1` kill/freeze/recompute.
+7. **Replay & Security Event Feed** (`ReplayAndEventFeed.tsx`): `/api/v1/trace/{task_id}/replay`
+   hash-chain verifier + live `/api/v1/ledger/stream` SSE event feed with click-to-inspect JSON
+   forensics.
 
 ## Local Loopback & CORS Configuration
 
-- **Same-Origin Proxy (default)**: Start FastAPI (`make dev` on `127.0.0.1:8000`) and
+- **Same-Origin Proxy (default)**: Start FastAPI (`make dev-demo` on `127.0.0.1:8000`) and
   Next.js (`make dev-ui` on `127.0.0.1:3000`). Requests to `/api/*` and `/health` are
   proxied at runtime via App Router route handlers (`frontend/src/app/api/[...path]/route.ts`
-  and `frontend/src/app/health/route.ts`) using `AEGIS_API_ORIGIN`, allowing container
-  and dynamic-port deployments without rebuilding `.next`.
+  and `frontend/src/app/health/route.ts`) using `AEGIS_API_ORIGIN`.
 - **Direct Cross-Origin**: If setting `NEXT_PUBLIC_API_ORIGIN=http://127.0.0.1:8000`,
   `backend/app.py` restricts `CORSMiddleware` to `AEGIS_CORS_ORIGINS` (default
   `["http://127.0.0.1:3000", "http://localhost:3000"]`, exposing `X-Request-ID`).
