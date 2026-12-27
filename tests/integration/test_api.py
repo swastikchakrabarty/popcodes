@@ -54,13 +54,31 @@ async def test_strict_schema(client, key, change, value):
 
 
 @pytest.mark.parametrize(
-    "raw", ['{"a":1,"a":2}', '{"x":1.2}', '{"x":NaN}', "not-json", '"\\ud800"']
+    "raw",
+    [
+        '{"a":1,"a":2}',
+        '{"x":1.2}',
+        '{"x":1.0}',
+        '{"x":Infinity}',
+        '{"x":NaN}',
+        "not-json",
+        '"\\ud800"',
+    ],
 )
 async def test_json_boundaries(client, raw):
     response = await client.post(
         "actions", content=raw, headers={"Content-Type": "application/json"}
     )
     assert response.status_code == 400 and response.json()["error"]["code"] == "invalid_json"
+
+
+async def test_invalid_utf8_and_method_not_allowed(client):
+    bad_utf8 = await client.post(
+        "actions", content=b"\xff\xfe", headers={"Content-Type": "application/json"}
+    )
+    assert bad_utf8.status_code == 400 and bad_utf8.json()["error"]["code"] == "invalid_json"
+    bad_method = await client.put("actions", json={})
+    assert bad_method.status_code == 405 and bad_method.json()["error"]["code"] == "http_error"
 
 
 async def test_content_limits(client):

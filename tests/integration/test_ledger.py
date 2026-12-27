@@ -49,6 +49,7 @@ def test_append_only(engine, statement):
         "UPDATE events SET event_type='changed'",
         "UPDATE events SET previous_hash='" + "a" * 64 + "'",
         "UPDATE events SET metadata='invalid'",
+        "UPDATE events SET metadata='[1,2]'",
         "UPDATE events SET timestamp=timestamp+1",
         "UPDATE events SET actor_id='other'",
         "UPDATE events SET task_id='other'",
@@ -68,6 +69,20 @@ async def test_first_invalid_link(engine, client, change):
         "valid": False,
         "verified_count": 1,
         "first_invalid": 2,
+    }
+
+
+async def test_genesis_mismatch_detected_at_sequence_1(engine, client):
+    populate(engine)
+    with transaction(engine, write=True) as session:
+        session.execute(text("DROP TRIGGER events_no_update"))
+        session.execute(
+            text("UPDATE events SET previous_hash='" + "0" * 64 + "' WHERE sequence_number=1")
+        )
+    assert (await client.get("ledger/verify")).json() == {
+        "valid": False,
+        "verified_count": 0,
+        "first_invalid": 1,
     }
 
 

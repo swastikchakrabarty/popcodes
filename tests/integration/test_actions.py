@@ -69,6 +69,10 @@ async def test_skew_boundary(client, registered, app, monkeypatch):
     for delta, status in [(-2001, 401), (2001, 401), (-2000, 200)]:
         data = action(registered, timestamp_ms=fixed + delta)
         assert (await client.post("actions", json=data)).status_code == status
+    assert (
+        await client.post("actions", json=action(registered, nonce=2, timestamp_ms=fixed + 2000))
+    ).status_code == 200
+    assert (await client.get("agents/scout_01")).json()["last_accepted_nonce"] == 2
 
 
 @pytest.mark.parametrize("state", ["QUARANTINED", "PROBATION", "REVOKED"])
@@ -104,6 +108,33 @@ async def test_lease_enforcement(client, registered, engine, reason):
     assert [e["event_type"] for e in trace] == ["AUTH_ACCEPTED", "ACTION_REJECTED"]
     other = action(registered, scope="read:contract", action="read_contract")
     assert (await client.post("actions", json=other)).status_code == 200
+
+
+async def test_lease_boundaries_and_revoked_precedence(client, registered, engine, monkeypatch):
+    fixed = now_ms()
+    monkeypatch.setattr("backend.services.authentication.now_ms", lambda: fixed)
+    with transaction(engine, write=True) as session:
+        lease = session.scalar(select(Lease).filter_by(allowed_scope="emit:claims"))
+        lease.issued_at = fixed
+        lease.expires_at = fixed + 100
+    assert (
+        await client.post("actions", json=action(registered, 1, timestamp_ms=fixed))
+    ).status_code == 200
+    monkeypatch.setattr("backend.services.authentication.now_ms", lambda: fixed - 1)
+    before = await client.post("actions", json=action(registered, 2, timestamp_ms=fixed - 1))
+    assert before.status_code == 403 and before.json()["error"]["code"] == "expired_lease"
+    monkeypatch.setattr("backend.services.authentication.now_ms", lambda: fixed + 100)
+    at_exp = await client.post("actions", json=action(registered, 2, timestamp_ms=fixed + 100))
+    assert at_exp.status_code == 403 and at_exp.json()["error"]["code"] == "expired_lease"
+    with transaction(engine, write=True) as session:
+        revoke(session, "scout_01", "emit:claims")
+    revoked_and_expired = await client.post(
+        "actions", json=action(registered, 2, timestamp_ms=fixed + 100)
+    )
+    assert (
+        revoked_and_expired.status_code == 403
+        and revoked_and_expired.json()["error"]["code"] == "revoked_lease"
+    )
 
 
 async def test_restart_and_lower_nonce(client, registered, app):

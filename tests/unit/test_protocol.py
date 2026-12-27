@@ -38,10 +38,39 @@ def test_nested_payload_hash():
     assert digest({"x": [1, 2]}) != digest({"x": [2, 1]})
 
 
-@pytest.mark.parametrize("value", [1.5, float("nan"), 2**53, {1: "a"}, b"secret", "\ud800"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        1.0,
+        1.5,
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        2**53,
+        -(2**53),
+        {1: "a"},
+        b"secret",
+        "\ud800",
+    ],
+)
 def test_reject_ambiguous_encodings(value):
     with pytest.raises(ValueError):
         canonical(value)
+
+
+def test_canonical_integer_bounds_unicode_and_noncanonical_base64(key):
+    import json
+
+    assert canonical({"n": 2**53 - 1}) == b'{"n":9007199254740991}'
+    assert canonical({"n": -(2**53 - 1)}) == b'{"n":-9007199254740991}'
+    assert canonical(json.loads('{"n":-0}')) == b'{"n":0}'
+    assert digest({"s": "\u00e9"}) != digest({"s": "e\u0301"})
+    nested = {"z": {"b": 1, "a": 2}, "\u00e9": 1, "a": 0}
+    assert canonical(nested) == '{"a":0,"z":{"a":2,"b":1},"é":1}'.encode()
+    pk = public_key(key)
+    tampered_pad = pk[:-2] + ("B=" if pk[-2] == "A" else "A=")
+    with pytest.raises(ValueError):
+        load_public(tampered_pad)
 
 
 def test_nesting_limit():
