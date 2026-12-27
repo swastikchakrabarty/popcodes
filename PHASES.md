@@ -1,12 +1,12 @@
 # AegisMesh roadmap
 
-The current implementation scope ends at Phase 1. Check a box only after inspecting the
-corresponding evidence. Each phase depends on the preceding gates and explicit approval to start.
+Check a box only after inspecting the corresponding evidence. Each phase depends on the
+preceding gates and explicit authorization to start.
 
 ## Phase 1 — Foundation and cryptographic identity
 
-**Dependencies** Python 3.12+, SQLite, an isolated environment, the existing popcodes remote
-and permission to run its CI. No model or paid service is required.
+**Dependencies** Python 3.12+, SQLite, an isolated environment, the existing `popcodes`
+remote, and permission to run its CI. No model or paid service is required.
 
 - [x] Establish the Python package layout, configuration, pinned dependencies and local commands.
 - [x] Migrate SQLite, enable WAL and foreign keys, constrain stake and reputation, and test rollback.
@@ -19,27 +19,29 @@ and permission to run its CI. No model or paid service is required.
 - [x] Test independent concurrent submissions, database restarts, tampering and failure rollback.
 - [x] Demonstrate three isolated client keys, one accepted submission and five rejection cases.
 - [x] Define the CI matrix, migration checks, quality gates and server smoke tests.
-- [ ] Confirm the full development install, Ruff, Mypy and at least 90% backend pytest-cov coverage.
+- [x] Confirm the full development install, Ruff, Mypy and at least 90% backend pytest-cov coverage.
 - [ ] Verify a live loopback server and confirm the pushed commit and green GitHub Actions run.
 
 **Acceptance** All boxes above must be checked. Ten identical submissions must produce one
 acceptance. Rejections preserve the legitimate nonce. Verification must locate a corrupted
-sequence. See [the evidence report](docs/PHASE_1_REPORT.md).
+sequence. See [the Phase 1 report](docs/PHASE_1_REPORT.md).
 
 ## Phase 2 — Agent registry and autonomous discovery
 
-**Dependencies** Accepted Phase 1 and an agreed task schema, pricing units and liveness clock.
+**Dependencies** Accepted Phase 1, agreed `TaskSpec` and `Offer` schemas, server-clock
+liveness bounds, and deterministic integer basis-point ranking weights.
 
-- [ ] Specify versioned task specifications with schema hashes, owner policies and deadlines.
-- [ ] Index agent search by capability, schema compatibility, lifecycle and availability.
-- [ ] Authenticate heartbeats, expire stale availability and track assigned load.
-- [ ] Validate signed bids against task IDs, lease scope and submission deadlines.
-- [ ] Filter by trust thresholds, minimum free stake and owner constraints.
-- [ ] Rank eligible bids with documented integer weights, load balancing and stable tie breaks.
-- [ ] Return ranked alternatives and machine-readable rejection reasons for every filtered bid.
+- [x] Specify versioned task specifications with schema hashes, owner policies and deadlines.
+- [x] Index agent search by capability, schema compatibility, lifecycle and availability.
+- [x] Authenticate heartbeats, expire stale availability and track assigned load.
+- [x] Validate signed bids against task IDs, lease scope and submission deadlines.
+- [x] Filter by trust thresholds, minimum free stake and owner constraints.
+- [x] Rank eligible bids with documented integer weights, load balancing and stable tie breaks.
+- [x] Return ranked alternatives and machine-readable rejection reasons for every filtered bid.
 
 **Acceptance** Reordering the same bids yields the same ranking. Stale heartbeats and expired
 bids never win. A fixture with no eligible agent explains every exclusion and selects nobody.
+See [the Phase 2 report](docs/PHASE_2_REPORT.md).
 
 ## Phase 3 — Multi-agent contract auditing
 

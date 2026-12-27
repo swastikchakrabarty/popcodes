@@ -262,3 +262,75 @@ async def test_alternate_no_longer_has_time_to_finish(lab, auction):
     revised = await lab.discover(auction)
     assert revised["rejection_reasons"]["alternate"] == ["INVALID_BID"]
     assert (await lab.assign(revised))["agent_id"] == "scout"
+
+
+async def test_assignment_guards_and_all_ledger_events(app, lab, auction, decision, client):
+    await lab.register("other", ["manage:task"])
+    assert (
+        await lab.send(
+            "tasks/audit/assign", "other", "assign_task", "audit", decision["contract_terms"], 403
+        )
+    )["error"]["code"] == "not_creator"
+    wrong_run = {**decision["contract_terms"], "discovery_id": "missing_run"}
+    assert (
+        await lab.send("tasks/audit/assign", "creator", "assign_task", "audit", wrong_run, 409)
+    )["error"]["code"] == "stale_discovery"
+    open_only = await lab.publish("open_only")
+    assert (
+        await lab.send(
+            "tasks/open_only/assign",
+            "creator",
+            "assign_task",
+            "open_only",
+            {**decision["contract_terms"], "specification_hash": open_only["specification_hash"]},
+            409,
+        )
+    )["error"]["code"] == "not_assignable"
+
+    # Exercise full Phase 2 ledger event coverage across scenario actions.
+    decision = await lab.discover(auction)
+    await lab.assign(decision)
+    await lab.send("tasks/audit/cancel", "creator", "cancel_task", "audit", reference(auction))
+    lab.now = open_only["task_deadline"]
+    assert (await client.get("tasks/open_only")).json()["status"] == "EXPIRED"
+    await lab.register("rejected_bidder", SCOUT, 0.1, 50)
+    await lab.pulse("rejected_bidder")
+    await lab.pulse("scout")
+    expirable = await lab.publish("expirable")
+    await lab.bid("rejected_bidder", expirable, 403)
+    withdrawn = await lab.bid("scout", expirable)
+    await lab.send(
+        f"bids/{withdrawn['bid_id']}/withdraw",
+        "scout",
+        "withdraw_bid",
+        "expirable",
+        {"bid_id": withdrawn["bid_id"]},
+    )
+    await lab.discover(expirable)
+    lab.now += app.state.settings.offline_seconds * 1000
+    assert (await client.get("agents/scout/availability")).json()["availability"] == "OFFLINE"
+
+    events = (await client.get("ledger/events?limit=100")).json()["items"]
+    seen = {e["event_type"] for e in events}
+    expected_events = {
+        "AGENT_HEARTBEAT",
+        "AGENT_OFFLINE",
+        "TASK_CREATED",
+        "TASK_PUBLISHED",
+        "TASK_CANCELLED",
+        "BID_SUBMITTED",
+        "BID_REJECTED",
+        "BID_WITHDRAWN",
+        "DISCOVERY_STARTED",
+        "CANDIDATE_EVALUATED",
+        "CANDIDATE_REJECTED",
+        "DISCOVERY_COMPLETED",
+        "AGENT_SELECTED",
+        "STAKE_RESERVED",
+        "CAPACITY_RESERVED",
+        "TASK_ASSIGNED",
+        "RESERVATION_RELEASED",
+        "TASK_EXPIRED",
+    }
+    assert expected_events <= seen
+    assert (await client.get("ledger/verify")).json()["valid"]

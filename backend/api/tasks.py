@@ -6,6 +6,7 @@ from sqlalchemy import select
 from backend.api.market import Context, example, page
 from backend.database.models import Requirements, Task, TaskHistory
 from backend.dependencies import Limit, Offset
+from backend.exceptions import Problem
 from backend.schemas.agents import Identifier
 from backend.schemas.market import Change, Reference, Signed, TaskSpec, TaskState, TaskType, Terms
 from backend.schemas.responses import Page
@@ -70,6 +71,8 @@ def publish(
 ) -> TaskSpec:
     with ctx.signed(data, "publish_task", task_id) as actor:
         task = tasks.owned(ctx.db, task_id, actor, data.payload.specification_hash)
+        if task.task_status != "DRAFT":
+            raise Problem(409, "invalid_transition", "Task transition is not allowed")
         tasks.validate_deadlines(tasks.describe(ctx.db, task), ctx.now)
         tasks.transition(ctx.db, task, "OPEN", actor.agent_id, ctx.now, "TASK_PUBLISHED")
         return tasks.describe(ctx.db, task)

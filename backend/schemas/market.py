@@ -52,7 +52,7 @@ class Terms(Strict):
     title: str = Field(min_length=1, max_length=160, pattern=r"\S")
     description: str = Field(max_length=2000)
     required_capabilities: list[Scope] = Field(min_length=1, max_length=16)
-    required_scopes: list[Scope] = Field(min_length=1, max_length=16)
+    required_scopes: list[Scope] = Field(max_length=16)
     input_schema_hash: Hash
     expected_output_schema_hash: Hash
     minimum_reputation: BasisPoints = 0

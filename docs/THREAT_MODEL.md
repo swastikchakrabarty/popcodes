@@ -1,30 +1,29 @@
-# Phase 1 threat model
+# Threat model (Phase 1 and Phase 2)
 
-Protect the owner-to-key binding, scope grants, accepted nonces and ordering of audit
-events. Each client, including a registered one, can submit arbitrary JSON. The operator
-and local persistence layer must be trustworthy.
+Protects owner-to-key binding, scope grants, replay protection, server-owned
+reputation/stake/availability state, task specification immutability, deterministic
+discovery/ranking integrity, and atomic reservation accounting against malicious or
+racy local clients.
 
-| Threat | Current control | Residual exposure |
+| Threat | Control implemented | Residual exposure |
 | --- | --- | --- |
-| Another user claims an owner ID | Out-of-band approval of the exact agent and key, signed challenge | Operator misidentification |
-| Stolen or stale registration statement | Bound single-use challenge and short expiry | An observer can relay an unchanged valid submission first |
-| Forged or edited envelope | Strict keys, signature, version, digest and timestamp | Stolen private key can act until disabled |
-| Two submissions race | Writer lock and atomic nonce and event commit | Higher nonce can arrive first |
-| Scope escalation | Explicit mapping, approved subset and live leases | Authorized payloads may still contain false claims |
-| False accusations | Anonymous authentication rejections, no automatic penalties | Attackers can fill the event log |
-| Lost or altered history | Triggers, continuous sequence and genesis verification | Filesystem control allows rollback or wholesale replacement |
-| Sensitive data disclosure | Bounded requests, fixed errors, digests and selected metadata | IDs and timing are public, small payloads may be guessed |
-| Resource exhaustion | Size and depth limits, bounded pages and lock timeout | No rate quotas or challenge pruning, verification scans the chain |
+| Identity or owner spoofing | Local CLI enrollment pinning `(agent_id, owner_id, public_key)` + signed challenge | Operator misidentification outside system |
+| Self-assigned reputation, stake, or concurrency | Strict wire schemas (`extra="forbid"`), no client-writable trust/balance HTTP endpoints, CLI-only `configure()` | Host OS compromise can edit SQLite directly |
+| Clock manipulation via heartbeat or bid | Server `clock` controls `received_at`, `submitted_at`, `evaluation_timestamp`, and expirations; envelope `timestamp_ms` bounded by skew | Relies on local host clock monotonicity |
+| Stale or offline worker selected | Lazy `expire()` + `presence()` checks `now - last_heartbeat < offline_seconds * 1000` inside `BEGIN IMMEDIATE` and rechecks during `assign()` | Agent can crash immediately after assignment (handled via Phase 3 timeouts) |
+| Self-dealing / Sybil collusion by same owner | `OWNER_CONFLICT` blocks any candidate sharing `owner_id` with task creator during both bidding and discovery | Distinct human operators colluding across separate `owner_id` values (addressed in Phase 4 diversity checks) |
+| High stake overriding missing scopes or revocation | Hard eligibility checks execute before scoring; stake component capped at `10000` bp (`2x` minimum stake) | None within eligibility boundary |
+| Floating-point ranking drift or input-order bias | Integer basis-point floor arithmetic, `Decimal` reputation conversion, sorted candidate snapshot before evaluation, 5-level deterministic tie-breaker | None |
+| Stale discovery or double assignment race | `discovery_ttl_seconds` check, `task_status == "BIDDING"`, `Task.task_id` PK on `task_assignments`, fresh snapshot equality check inside `BEGIN IMMEDIATE` | None for single-node SQLite |
+| Stake or capacity overcommitment across concurrent tasks | SQLite `BEGIN IMMEDIATE` serializes writers; `assign()` re-evaluates fresh capacity and `stake_locked <= stake_total` DB check constraint | None |
+| Tampered task terms, bids, or discovery logs | SQLite immutability triggers on `tasks`/`task_requirements`, Ed25519 signature re-verification on `Bid` & `Contract`, deterministic replay verification on `GET /discovery/{id}` | Host filesystem owner can drop triggers and rewrite DB (mitigated operationally via external ledger head checkpoints) |
+| Duplicate or replayed bids/heartbeats | Strictly increasing per-agent `last_accepted_nonce`, unique `signature_reference`, partial unique index `uq_live_bid` | None |
+| Sensitive payload leakage in ledger/errors | Sanitized static `Problem` responses; ledger stores hashes, IDs, and rejection codes only | Public read endpoints expose opaque IDs, bids, and timing on loopback |
 
 ## Operational response
 
-1. Stop accepting requests if the host, clock or database appears compromised.
-2. Preserve a consistent backup, including pending WAL changes. Retain client evidence
-   separately from the affected machine.
-3. Compare the first invalid event and head against any independently held checkpoints.
-   Treat a successful internal verification alone as insufficient after host compromise.
-4. Revoke affected keys through the trusted local CLI. Reconcile restored nonce state
-   and securely enroll replacements before resuming service.
-
-See [Security](SECURITY.md) for the trust model and [the integration tests](../tests/integration)
-for controlled failure cases. No test targets a remote service.
+1. Pause client traffic or revoke compromised keys via `scripts/bootstrap.py revoke --key`.
+2. Inspect `GET /api/v1/ledger/verify`, `GET /api/v1/discovery/{discovery_id}`, and
+   `GET /api/v1/tasks/{task_id}/assignment` for replay or contract mismatches.
+3. Reconcile active `stake_reservations` and `capacity_reservations` before taking
+   database backups or applying schema downgrades.

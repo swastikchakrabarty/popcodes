@@ -110,9 +110,11 @@ def profiles(
         for lease in grants[aid]:
             if lease.key_epoch != agent.key_epoch:
                 stale.append(lease.allowed_scope)
+            elif lease.revoked_at is not None:
+                continue
             elif lease.expires_at <= now:
                 expired.append(lease.allowed_scope)
-            elif lease.revoked_at is None and lease.issued_at <= now:
+            elif lease.issued_at <= now:
                 live.append(lease.allowed_scope)
         points = reputation_points(agent.reputation)
         effective, reliability = trust.scores(aid, points)

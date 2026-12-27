@@ -1,100 +1,91 @@
 # Security and operating assumptions
 
-The trusted base is the local OS account, clock, operator, application code and database
-directory. Untrusted clients may read public metadata and send hostile inputs. Bind to
-loopback and use only synthetic, non-sensitive data. Separate users on a shared host
-may still reach loopback.
+The trusted computing base is the local OS account, system clock, local operator,
+application process, and SQLite database directory. Untrusted clients may read public
+metadata and submit arbitrary HTTP requests. Bind Uvicorn to loopback and use synthetic
+data only.
 
-## Operator enrollment and key custody
+## Operator enrollment, limits, and key custody
 
-The operator authenticates each owner outside the application and checks the binding
-between owner, agent ID and the exact public key via a trusted channel. The agent generates
-a fresh key with `backend.core.crypto.generate_key()` and supplies only the result of
-`public_key(key)`. The agent alone must protect and persist its private key in its own
-secure storage. The server has no private-key recovery path.
-
-After `make migrate`, run this in the trusted checkout with `PUBLIC_KEY` set to the
-agent's canonical Base64 **public** key.
+Each agent generates an Ed25519 key pair locally via `backend.core.crypto.generate_key()`
+and never sends its private key to the server. The operator approves `(owner_id,
+agent_id, public_key_ed25519, scopes)` through `scripts/bootstrap.py`:
 
 ```bash
 .venv/bin/python -m scripts.bootstrap enroll \
   --owner owner_scout_01 --agent scout_01 --public-key "$PUBLIC_KEY" \
-  --scope read:contract --scope emit:claims
+  --scope agent:heartbeat --scope submit:bid --scope read:contract --scope emit:claims
 ```
 
-This grants permission to register that exact tuple. A client may request a subset.
-A different owner or substituted key cannot use the approval. Registration never
-accepts a caller-supplied lease lifetime, privilege, balance or status. Duplicate
-approvals fail without overwriting data.
+Server-controlled operational limits (`maximum_concurrency`, `draining`, `stake_total`)
+are set exclusively via the trusted local CLI:
 
-To revoke one lease or permanently disable a registered key, choose the applicable
-command after reviewing its effect.
+```bash
+.venv/bin/python -m scripts.bootstrap limits \
+  --agent scout_01 --maximum 2 --stake 500 --no-draining
+```
+
+`configure()` refuses to lower `stake_total` below `stake_locked`, guaranteeing active
+collateral reservations cannot be withdrawn while assigned. To revoke a single scope
+lease or permanently disable an agent key:
 
 ```bash
 .venv/bin/python -m scripts.bootstrap revoke --agent scout_01 --scope emit:claims
 .venv/bin/python -m scripts.bootstrap revoke --agent scout_01 --key
 ```
 
-Key revocation disables the agent and revokes every outstanding lease atomically.
-Phase 1 checks epochs and initializes them to one. There is no renewal or key-rotation
-API. Expired leases fail closed. Use a newly approved identity and key if replacement
-is required. Operator access is enforced through the host filesystem. No default
-credentials, demonstration allowlists or admin tokens exist.
+No HTTP endpoint accepts client-supplied reputation, stake totals, effective trust,
+lifecycle status, maximum concurrency, or lease lifetimes.
 
-## Signature contract
+## Signature and JSON contract
 
-- Use standard padded Base64 for 32-byte raw Ed25519 public keys and 64-byte signatures.
-  Decode strictly and require re-encoding equality. PyNaCl validates the public point
-  before cryptography loads it. Keys use operating-system randomness.
-- Use UTF-8 JSON with object keys sorted recursively in Unicode code point order,
-  minimal separators, unescaped non-ASCII and standard Python JSON string escapes.
-  Preserve array order and exact Unicode code points. Do not normalize text.
-  Values are objects with unique string keys, arrays, strings, booleans, null and
-  integers in [−(2⁵³−1), 2⁵³−1]. Reject floating point, invalid Unicode, duplicate keys
-  and nesting deeper than 32. This is a versioned application profile.
-- The digest is SHA-256 of these canonical bytes, represented in fields as 64 lowercase
-  hexadecimal characters. Sign the **32 raw digest bytes** with Ed25519.
-  The signature itself is outside the signed object.
-- Registration signs the full returned statement, including purpose, identity, owner,
-  key, name, capability hashes, expiration and fresh 256-bit challenge. Server storage
-  binds each challenge to its original statement digest. A successful commit consumes it.
-- An action signs the entire body, including protocol, exact action, scope, task,
-  key epoch, nonce, timestamp and digest of the separate payload. The service recomputes
-  that digest and verifies using only the registered key. Use different keys for different
-  deployments. The protocol version does not identify a particular installation.
+- **Keys and signatures**: Canonical standard padded Base64 for 32-byte raw Ed25519
+  public keys and 64-byte signatures. PyNaCl validates curve point validity before
+  cryptography loads a key.
+- **Canonical JSON**: UTF-8 JSON with sorted keys, minimal separators, integers in
+  `[-(2^53-1), 2^53-1]`, nesting depth `<= 32`, rejecting floats, NaN/Infinity,
+  duplicate object keys, and invalid Unicode surrogates.
+- **Signed digests**: SHA-256 over canonical JSON bytes, signing the 32 raw digest bytes.
+  Every signed `TaskSpec` binds `task_id`, `creator_agent_id`, and canonical `Terms` into
+  `specification_hash`; every signed `Offer` binds `task_specification_hash` and
+  `capability_schema_hash`; every signed `Acceptance` binds `specification_hash`,
+  `discovery_id`, `decision_hash`, `bid_id`, `signature_reference`, `selected_agent`,
+  and `stake_offered`.
 
-## Authorization and replay
+## Authorization, replay, and marketplace invariants
 
-Only ACTIVE agents with unrevoked keys can act. PROBATION, QUARANTINED and REVOKED
-are blocked in this phase. The [action table](API.md) is exhaustive. The server checks
-the declared scope against the required scope and a matching current-epoch lease
-with `issued_at <= now < expires_at` and no revocation. All other pairs are denied,
-including `admin:register`, `admin:revoke`, `admin:freeze`, `admin:unfreeze`,
-`mint:receipt` and `net:egress`.
+- **Lifecycle vs availability**: Lifecycle (`ACTIVE`, `PROBATION`, `QUARANTINED`,
+  `REVOKED`) is orthogonal to presence (`ONLINE`, `BUSY`, `OFFLINE`, `DRAINING`).
+  - `ACTIVE` agents may execute any leased action.
+  - `PROBATION` agents may authenticate only for `heartbeat`, `submit_bid`, and
+    `withdraw_bid`, with concurrency capped at `probation_concurrency` (default `1`),
+    and remain blocked from `/api/v1/actions`.
+  - `QUARANTINED` and `REVOKED` agents fail closed (`403 inactive_agent`) and are
+    excluded in discovery (`AGENT_QUARANTINED`, `AGENT_REVOKED`).
+- **Server-controlled timestamps**: Heartbeat `received_at`, task timestamps,
+  discovery `evaluation_timestamp`, and lazy expirations always use the server clock
+  (`app.state.clock`), never client `body.timestamp_ms`.
+- **Savepoint isolation**: Inside `signed_action()`, authenticated business rejections
+  (such as `RejectedOffer` on a bid) roll back tentative state mutations via savepoint,
+  optionally persist `Bid(status="REJECTED")` and `BID_REJECTED`, and leave
+  `last_accepted_nonce` untouched.
+- **Owner diversity**: A task creator cannot bid on its own task (`OWNER_CONFLICT`),
+  and any other agent sharing `owner_id` with the creator is rejected from both bidding
+  and discovery.
+- **Atomic reservations & revalidation**: Assignment re-verifies the discovery evidence,
+  fresh worker snapshot, offer signature, stake balance, and concurrency inside a single
+  `BEGIN IMMEDIATE` transaction before locking stake and capacity.
 
-Each agent has one durable nonce across scopes. Serialize submissions or handle
-out-of-order rejection. The timestamp must be within the configured window on either
-side of server time, inclusive. Only a permitted action advances the nonce.
-An authentication failure records a body hash and reason with no actor or task.
-An authenticated permission failure records the actor and reason. Neither deducts
-stake or changes reputation. Replay checks run inside the writer transaction.
+## Audit trail and limitations
 
-## Evidence and limitations
+All 18+ Phase 2 lifecycle, bid, discovery, and reservation events share the Phase 1
+hash-chained `events` table (`AGENT_HEARTBEAT`, `AGENT_OFFLINE`, `TASK_CREATED`,
+`TASK_PUBLISHED`, `TASK_CANCELLED`, `BID_SUBMITTED`, `BID_REJECTED`, `BID_WITHDRAWN`,
+`DISCOVERY_STARTED`, `CANDIDATE_EVALUATED`, `CANDIDATE_REJECTED`, `DISCOVERY_COMPLETED`,
+`AGENT_SELECTED`, `STAKE_RESERVED`, `CAPACITY_RESERVED`, `TASK_ASSIGNED`,
+`RESERVATION_RELEASED`, `TASK_EXPIRED`). Private keys, raw signatures, and task
+descriptions are excluded from ledger metadata.
 
-Event hashes cover sequence, previous hash, event type, actor, optional task, payload
-hash, structured metadata and UTC timestamp. The genesis definition and transaction
-model appear in [Architecture](ARCHITECTURE.md). Event hashes commit to data without
-storing raw action payloads, private keys or signatures. Keep original signed envelopes
-on the client if independent signature evidence is needed later. Low-entropy data
-may be recognizable from a digest.
-
-Triggers stop ordinary update and delete operations. A privileged file owner can
-replace, truncate, restore or rewrite the database and rebuild its chain. Detecting
-those changes requires independently retained, authenticated checkpoints of sequence
-and head hash. This implementation has no external witness.
-
-The API governs admission only. Filesystem, process, model and network isolation,
-operator web authentication, rate limiting, challenge retention policy, TLS and
-encrypted backups require separate operational controls. Public metadata reads,
-the unauthenticated challenge endpoint and full-chain verification make this service
-unsuitable for direct Internet exposure.
+Because SQLite has no external witness, host filesystem compromise could roll back or
+rewrite the local file; external checkpointing of `ledger/head` remains an operational
+responsibility. Metadata reads on loopback are unauthenticated in this prototype.

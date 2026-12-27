@@ -3,10 +3,11 @@ import pytest
 from backend.app import create_app
 from backend.config import Settings
 from backend.core.liveness import presence
-from backend.database.models import Agent, Heartbeat
+from backend.database.models import Agent, Heartbeat, Lease
 from backend.database.session import transaction
-from backend.services.registry import configure
-from scripts.market_client import INPUT, OUTPUT
+from backend.services.registry import configure, profiles
+from backend.services.revocation import revoke
+from scripts.market_client import INPUT, OUTPUT, SCOUT, reference
 from scripts.offline import offline_client
 
 
@@ -111,3 +112,60 @@ async def test_search_filters_paging_and_admin(lab, client, engine):
         configure(db, "scout", 0, False)
     assert (await lab.pulse("scout"))["availability"] == "BUSY"
     assert (await client.get("agents/search?sort=secret")).status_code == 422
+
+
+async def test_search_sort_offline_busy_and_revoked_lease(app, lab, client, engine):
+    await lab.register("alpha", SCOUT, 0.75, 500)
+    await lab.register("zeta", SCOUT, 0.75, 100)
+    await lab.pulse("scout")
+    await lab.pulse("alpha")
+    with transaction(engine, write=True) as db:
+        configure(db, "alpha", 0, False, 500)
+    offline = (await client.get("agents/search?availability=OFFLINE")).json()["items"]
+    assert {item["agent_id"] for item in offline} == {"creator", "zeta"}
+    busy = (await client.get("agents/search?availability=BUSY")).json()["items"]
+    assert [item["agent_id"] for item in busy] == ["alpha"]
+    for sort, direction, expected in [
+        ("reputation", "desc", ["alpha", "scout", "zeta", "creator"]),
+        ("available_stake", "desc", ["alpha", "scout", "zeta", "creator"]),
+        ("available_capacity", "desc", ["creator", "scout", "zeta", "alpha"]),
+        ("workload", "asc", ["alpha", "creator", "scout", "zeta"]),
+        ("agent_id", "desc", ["zeta", "scout", "creator", "alpha"]),
+    ]:
+        items = (await client.get(f"agents/search?sort={sort}&direction={direction}")).json()[
+            "items"
+        ]
+        assert [item["agent_id"] for item in items] == expected
+
+    with transaction(engine, write=True) as db:
+        revoke(db, "scout", "emit:claims")
+        for lease in db.query(Lease).filter_by(agent_id="scout", allowed_scope="emit:claims"):
+            lease.expires_at = lab.now
+        profile = next(
+            c for c in profiles(db, app.state.settings, lab.now) if c.profile.agent_id == "scout"
+        )
+        assert "emit:claims" not in profile.expired_scopes
+        assert "emit:claims" not in profile.profile.active_scopes
+
+
+async def test_probation_concurrency_limit_and_actions_boundary(lab, client, engine):
+    assert (
+        await client.post("actions", json=lab.envelope("scout", "heartbeat", "presence", {}))
+    ).status_code == 403
+    with transaction(engine, write=True) as db:
+        configure(db, "scout", 5, False, 500)
+        db.get_one(Agent, "scout").status = "PROBATION"
+    pulse = await lab.pulse("scout")
+    assert pulse["maximum_concurrency"] == 1 and pulse["available_capacity"] == 1
+    first = await lab.publish("prob_1")
+    second = await lab.publish("prob_2")
+    await lab.bid("scout", first)
+    await lab.assign(await lab.discover(first))
+    assert (await lab.bid("scout", second, 403))["error"]["code"] == "AGENT_BUSY"
+    assert (await lab.discover(second))["rejection_reasons"]["scout"] == [
+        "AGENT_BUSY",
+        "CONCURRENCY_LIMIT",
+        "INVALID_BID",
+    ]
+    await lab.send("tasks/prob_1/cancel", "creator", "cancel_task", "prob_1", reference(first))
+    assert (await lab.bid("scout", second))["status"] == "ELIGIBLE"

@@ -1,24 +1,29 @@
 # AI-assisted engineering decisions
 
-This log records design choices, alternatives and evidence for the Phase 1 implementation.
-The scope was limited to identity, action admission and auditability.
+This log records architectural choices, alternatives considered, and verification
+evidence across Phases 1 and 2.
+
+## Phase 1 decisions (Identity, Admission, Ledger)
 
 | Decision | Alternative considered | Rationale and verification |
 | --- | --- | --- |
-| Pin local approval to owner, agent, key and scope ceiling | Approve any key claiming an owner ID | Prevents impersonation by guessing a public identifier. Covered by `test_ownership_required` and `test_operator_cli_and_partial_grant`. |
-| Sign canonical SHA-256 digest bytes with a mandatory purpose or protocol | Sign a framework-generated JSON response or hexadecimal text | Stable across object ordering and binds message purpose. Checked independently in `test_wire_signature_uses_digest_bytes` and `test_statement_binding`. |
-| Validate the public point with PyNaCl before cryptography verification | Accept any correctly sized Base64 value | Rejects invalid points at enrollment and on use. See `test_invalid_public_keys`. |
-| Reject duplicate JSON keys, floats and oversized values | Accept implementation-dependent JSON coercion | Keeps payload hashes reproducible. See `test_json_boundaries`, `test_strict_schema` and `test_nested_payload_hash`. |
-| Take the SQLite writer lock before reading mutable state | In-process lock or read then write | Supports independent clients and connections to the same file. See `test_concurrent_independent_engines` and `test_concurrent_append`. |
-| Commit rejection events without advancing the nonce | Roll back every rejected event or penalize a claimed ID | Keeps an audit trail without allowing impersonated penalties. See `test_rejections_do_not_consume_nonce` and `test_unauthenticated_event_has_no_actor`. |
-| Keep events and state in one transaction with append-only triggers | Separate log file | Prevents a partial commit if event persistence fails. See `test_atomic_admission_failure`, `test_registration_atomicity` and `test_append_only`. |
-| Use temporary databases and fresh agent keys | Shared seeded database or checked-in test keys | Avoids resetting local data. Verified through repeated demo runs and `test_distinct_keys_have_independent_nonces_and_scopes`. |
-| Use HTTPX ASGI transport and a Uvicorn HTTP/1.1 memory transport in tests | Require a listening socket for every test | Enables deterministic offline checks. See `test_uvicorn_http11`. CI also attempts loopback HTTP. |
+| Pin local approval to owner, agent, key, and scope ceiling | Approve any key claiming an owner ID | Prevents impersonation by guessing a public identifier. Verified by `test_ownership_required` and `test_operator_cli_and_partial_grant`. |
+| Sign canonical SHA-256 digest bytes with a mandatory purpose or protocol | Sign framework JSON or hex text | Stable across key ordering and binds message purpose. Verified by `test_wire_signature_uses_digest_bytes` and `test_statement_binding`. |
+| Validate Ed25519 public points via PyNaCl before loading in cryptography | Accept any 32-byte Base64 value | Rejects invalid curve points at enrollment and use. Verified by `test_invalid_public_keys`. |
+| Reject duplicate JSON keys, floats, and oversized payloads | Accept standard JSON coercion | Keeps payload digests deterministic across clients. Verified by `test_json_boundaries`, `test_strict_schema`, and `test_nested_payload_hash`. |
+| Acquire SQLite `BEGIN IMMEDIATE` before reading mutable state | In-process mutex or deferred read-then-write | Serializes independent processes/engines on SQLite WAL. Verified by `test_concurrent_independent_engines` and `test_concurrent_append`. |
+| Use `NullPool` and explicit `engine.dispose()` plus `fastapi==0.168.0` | Keep default pooling and suppress warnings | Eliminates unclosed SQLite `ResourceWarning`s and third-party OpenTelemetry deprecation warnings cleanly. Verified with `-W error::ResourceWarning`. |
+| Keep events and state in one transaction with append-only triggers | Separate audit log file | Guarantees atomicity between state transitions and ledger writes. Verified by `test_atomic_admission_failure`, `test_registration_atomicity`, and `test_append_only`. |
 
-## Execution constraints
+## Phase 2 decisions (Marketplace, Discovery, Ranking, Assignment)
 
-No remote checkout was accessible. A local branch was initialized with the requested
-origin and no changes to GitHub. The backend ran with cached dependencies. A separate
-local line measurement and Pyright check provided additional evidence while the
-Ruff, Mypy, pytest-cov, live loopback and remote CI gates remained open. See
-[Phase 1 verification](docs/PHASE_1_REPORT.md) for details before publishing.
+| Decision | Alternative considered | Rationale and verification |
+| --- | --- | --- |
+| Keep lifecycle (`ACTIVE`, `PROBATION`, `QUARANTINED`, `REVOKED`) separate from presence (`ONLINE`, `BUSY`, `OFFLINE`, `DRAINING`) | Single combined agent status column | Preserves security revocation/probation semantics independent of transient heartbeat timeouts and active workload. Verified by `test_search_filters_paging_and_admin` and `test_probation_concurrency_limit_and_actions_boundary`. |
+| Derive liveness and expirations lazily from server timestamps inside `market()` | Background polling timer loop | Avoids nondeterministic background threads and works cleanly with injected test clocks (`app.state.clock`) across restarts. Verified by `test_presence_server_time_restart_replay` and `test_expiration_releases_at_exact_deadline`. |
+| Enforce immutable task specs in `task_requirements` + SQLite triggers (`0002`) | Mutable task rows or separate JSON log | Preserves Phase 1 `tasks` and `receipts` compatibility while making published terms tamper-evident. Verified by `test_task_spec_and_history` and `test_upgrade_existing_identity_and_task`. |
+| Persist authenticated eligibility-rejected bids (`RejectedOffer`) via savepoint rollback without advancing nonce | Discard rejected bids silently or consume caller nonce | Keeps full auditability (`BID_REJECTED`) and prevents replay of exact rejected offers without letting rejections desynchronize client nonces. Verified by `test_bid_authentication_terms_and_deadlines` and `test_no_cross_route_replay_or_duplicate_decline`. |
+| Use pure integer basis-point arithmetic (`0..10000`) and sorted snapshots in `backend/core/discovery.py` and `ranking.py` | Floating-point scores or DB-coupled ranking | Guarantees bit-exact deterministic ordering, input-permutation invariance, and replay verification (`GET /discovery/{id}`). Verified by `test_weight_validation_and_boundaries`, `test_tie_order`, and `test_replay_shuffled_input_and_shortlist`. |
+| Expose `TrustPolicy` protocol (`ProvisionalTrust` in Phase 2) | Hardcode `reputation` and `5000` inside scoring | Allows Phase 4 EigenTrust-lite scores and verified co-task reliability to drop in cleanly without altering ranking math. |
+| Re-verify `Snapshot`, `Acceptance`, `Offer` signature, stake, and capacity inside `BEGIN IMMEDIATE` in `assign()` | Trust prior discovery output on `discovery_id` alone | Prevents stale-discovery assignments, double assignment, and concurrent stake/capacity overcommitment. Verified by `test_revalidation`, `test_duplicate_race`, and `test_overlapping_auctions_cannot_overcommit`. |
+| Route static `/agents/search` and `/agents/heartbeat` before `/agents/{agent_id}` | Prefix marketplace routes under `/market` | Preserves REST resource hierarchy requested for `/api/v1/agents/*` without path parameter collisions. Verified via OpenAPI and HTTP integration tests. |

@@ -1,103 +1,88 @@
-# Phase 1 architecture
+# AegisMesh architecture
 
-A single local FastAPI process admits signed actions. Each caller controls a different
-Ed25519 secret. An operator first checks who owns a public key outside the service.
-The process never receives private keys.
+A single local FastAPI process admits signed identity registrations, marketplace
+operations, and scoped actions backed by SQLite WAL. Every caller owns an independent
+Ed25519 private key; no private key ever enters the server.
+
+## Component architecture
 
 ```mermaid
 flowchart LR
     subgraph Untrusted
-        A[Agent signing client]
-        R[Metadata reader]
+        A[Agent signing clients]
+        R[Metadata & verification readers]
     end
-    subgraph Host[Trusted local host]
-        O[Operator CLI] --> S[Registration and revocation]
-        B[JSON boundary] --> API[FastAPI v1]
-        API --> S
-        API --> C[Authentication and lease policy]
-        API --> V[Read views and verification]
-        S --> L[Ledger append]
-        C --> L
-        S --> D[(SQLite WAL)]
-        C --> D
-        L --> D
-        V --> D
-        M[Alembic] --> D
+    subgraph Host["Trusted local host"]
+        O["Operator CLI (scripts/bootstrap.py)"] --> S[Registration, limits & revocation]
+        B["JSON boundary (backend/boundary.py)"] --> API[FastAPI v1]
+        API --> Auth[Envelope Auth & Lease Policy]
+        API --> Market["Market Context (lazy expire + BEGIN IMMEDIATE)"]
+        Market --> Tasks[TaskSpec & State Machine]
+        Market --> Bids[Signed Bidding]
+        Market --> Disc["Pure Discovery & Ranking (core/)"]
+        Market --> Assign[Atomic Assignment & Reservations]
+        API --> Reg[Registry Search & Heartbeats]
+        Auth --> Ledger[Append-only Hash Chain]
+        Tasks --> Ledger
+        Bids --> Ledger
+        Disc --> Ledger
+        Assign --> Ledger
+        Reg --> Ledger
+        S --> DB[(SQLite WAL)]
+        Ledger --> DB
+        M[Alembic 0001-0002] --> DB
     end
     A --> B
     R --> B
 ```
 
-| Component | Responsibility |
-| --- | --- |
-| `backend/app.py`, `boundary.py`, `api/` | Application factory, bounded JSON parsing, request IDs, sanitized errors and HTTP routing |
-| `schemas/` | Strict protocol types, public views and paginated responses |
-| `core/` | Canonical bytes, digest signing and verification, action rules and ledger hashing |
-| `services/` | Owner approvals, registration, transactional action decisions, revocation and history |
-| `database/`, `migrations/` | ORM mappings, transaction modes, query helpers, schema and triggers |
-| `scripts/` | Local operator commands, temporary demo clients and verification gates |
+| Layer | Modules | Responsibility |
+| --- | --- | --- |
+| HTTP & Boundary | `backend/app.py`, `boundary.py`, `dependencies.py`, `api/` | App factory with clock injection, 128 KiB strict JSON guard, request IDs, OpenAPI |
+| Schemas | `backend/schemas/` | Strict Pydantic v2 wire types (`Signed[T]`, `TaskSpec`, `Offer`, `Discovery`, `AssignmentView`) |
+| Pure Core | `backend/core/` | Canonical JSON & SHA-256, Ed25519 crypto, auth/leases, liveness, eligibility, basis-point ranking, pure discovery replay, ledger verification |
+| Services | `backend/services/` | Transactional workflows: enrollment/registration, revocation, heartbeat/registry, task lifecycle, bidding, discovery evidence, atomic assignment |
+| Persistence | `backend/database/`, `migrations/` | SQLAlchemy 2.x models, `NullPool` SQLite WAL engine with `BEGIN IMMEDIATE`, Alembic `0001` & `0002` with immutability & append-only triggers |
+| CLI & Harness | `scripts/` | Local operator CLI (`bootstrap.py`), isolated Phase 1 & Phase 2 demos, verification runner (`verify_phase1.py`) |
 
-## Registration
+## Phase 1 identity and action flows
 
-```mermaid
-sequenceDiagram
-    participant Operator
-    participant Agent
-    participant API
-    participant DB
-    Operator->>DB: Approve owner, agent, key and scope ceiling
-    Agent->>API: Submit identity and capabilities
-    API->>DB: Store fresh challenge and statement digest
-    API-->>Agent: Statement with purpose, challenge and expiry
-    Agent->>Agent: Check statement and sign canonical digest
-    Agent->>API: Statement and signature
-    API->>DB: Begin immediate and read challenge
-    API->>API: Verify binding, expiry, signature and policy
-    alt approved
-        API->>DB: Consume challenge, store agent and leases, append events
-        DB-->>API: Commit
-        API-->>Agent: 201 public identity
-    else denied
-        API->>DB: Roll back
-        API-->>Agent: Structured error
-    end
-```
+1. **Registration**: Operator approves `(owner_id, agent_id, public_key_ed25519, scopes)`
+   in SQLite via `scripts.bootstrap enroll`. Agent requests a single-use challenge from
+   `POST /api/v1/agents/challenge`, verifies all fields, signs the canonical digest, and
+   submits to `POST /api/v1/agents/register`.
+2. **Action admission**: `POST /api/v1/actions` validates the canonical JSON boundary,
+   takes a `BEGIN IMMEDIATE` lock, verifies signature, payload hash, epoch, timestamp
+   skew, `ACTIVE` status, strictly increasing nonce, and matching lease, then advances the
+   nonce and appends `ACTION_ACCEPTED`.
 
-## Authentication
+## Phase 2 marketplace flows
 
-```mermaid
-sequenceDiagram
-    participant Agent
-    participant API
-    participant DB
-    Agent->>Agent: Hash payload and sign versioned body digest
-    Agent->>API: POST /api/v1/actions
-    API->>API: Validate JSON and schema
-    API->>DB: Take writer lock, read stored agent
-    API->>API: Verify signature, payload, epoch, time, status and nonce
-    alt authentication rejected
-        API->>DB: Commit unattributed AUTH_REJECTED
-    else authenticated
-        API->>DB: Append AUTH_ACCEPTED and look up lease
-        alt scope and lease valid
-            API->>DB: Advance nonce and commit ACTION_ACCEPTED
-        else unauthorized
-            API->>DB: Commit ACTION_REJECTED without nonce change
-        end
-    end
-    API-->>Agent: Result and request ID
-```
+The Phase 2 lifecycle builds directly atop Phase 1 envelopes (`aegismesh.action.v1`) and
+savepoint rollback semantics (`backend/services/authentication.py:signed_action`):
 
-## Ledger flow and trust boundaries
+- **Signed heartbeats & lazy liveness**: Agents with `agent:heartbeat` leases (including
+  `PROBATION`) post signed `Empty` payloads to `POST /api/v1/agents/heartbeat`.
+  Availability (`ONLINE`, `BUSY`, `DRAINING`, `OFFLINE`) is derived from server
+  timestamps, active `CapacityReservation` count, and effective concurrency limits without
+  background polling loops.
+- **Task publication & bidding**: Creators with `manage:task` create immutable `DRAFT`
+  specifications (`POST /tasks`), publish them to `OPEN` (`POST /tasks/{id}/publish`),
+  and accept signed `Offer` bids from workers with `submit:bid` (`POST /tasks/{id}/bids`).
+  See [Task lifecycle and diagrams](TASK_LIFECYCLE.md).
+- **Pure discovery & deterministic ranking**: `POST /tasks/{id}/discover` snapshots
+  eligible and ineligible worker profiles, verified bids, and ranking weights into an
+  immutable `Snapshot`, executes pure basis-point evaluation (`backend/core/discovery.py`),
+  and stores full replay evidence. See [Discovery](DISCOVERY.md) and [Ranking](RANKING.md).
+- **Atomic assignment & release**: `POST /tasks/{id}/assign` revalidates the winning
+  offer and fresh snapshot inside the writer lock, locks `stake_locked`, creates
+  `StakeReservation` and `CapacityReservation`, persists a dual-signed `Contract`, and
+  transitions the task to `ASSIGNED`. Task cancellation or deadline expiry atomically
+  releases reservations via `RESERVATION_RELEASED`.
 
-Each append reads the last sequence and hash inside the same transaction as the
-decision. The first event links to SHA-256 of the ASCII bytes
-`aegismesh.ledger.v1.genesis`. Later events reference the previous event digest.
-Readers can verify from genesis in one snapshot or page through an authenticated task
-correlation. A hash chain can reveal local inconsistency. The operator and database
-file remain trusted because there is no independent checkpoint store.
+## Ledger flow and Phase 3/4 boundaries
 
-Phase 2 can use the declared capability names and schema hashes for matching. A future
-executor must validate the contents of admitted payloads, authenticate handoffs and
-write actual task and receipt records. No scheduler, work execution, trust scoring,
-operator web controls or model adapters run here.
+Every state transition and decision appends to the hash-chained `events` table inside the
+same SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phase 2
+leaves task execution (`IN_PROGRESS -> COMPLETED/FAILED`), verified co-task receipts,
+EigenTrust-lite propagation (`TrustPolicy`), and stake slashing to Phases 3 and 4.

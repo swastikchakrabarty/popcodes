@@ -1,44 +1,56 @@
-# SQLite storage
+# SQLite storage and migrations
 
-Run `make migrate` from the repository root. Alembic revision `0001` defines the schema
-independently of the ORM. Use `.venv/bin/python -m alembic current` and
-`.venv/bin/python -m alembic check` to inspect it. Tests upgrade, downgrade to the empty
-schema and upgrade a disposable file again. Downgrading to base destroys data.
+Run `make migrate` from the repository root to apply Alembic revisions `0001`
+(foundation) and `0002` (marketplace). Inspect schema state with
+`.venv/bin/python -m alembic current` and `.venv/bin/python -m alembic check`.
+Downgrading to `0001` drops Phase 2 tables and is blocked if any `stake_reservations`
+remain unreleased (`released_at IS NULL`).
+
+## Tables and invariants
+
+### Phase 1 (`0001_foundation.py`)
 
 | Table | Key and invariants |
 | --- | --- |
-| enrollments | Agent ID and unique public key. Owner ID is indexed. Approved scopes are canonical JSON. |
-| registration_challenges | Random 32-byte challenge in hex, signed statement digest, indexed expiry and optional consumption time. |
-| agents | Enrolled agent ID, owner ID, name, unique key, positive epoch, lifecycle state, creation, update and revocation times. Nonces start at zero. |
-| capabilities | Capability ID, agent FK, scope name, input and output schema hashes and creation time. One declaration per agent and scope. |
-| capability_leases | Lease ID, agent FK, scope, key epoch, issue, expiry and revocation times. Unique per agent, scope and epoch in v1. |
-| tasks | Reserved task ID, type, indexed status, creator FK, specification digest and timestamps. |
-| receipts | Reserved receipt ID, task FK, both participant FKs, artifact and verdict hashes, unique ledger sequence FK and creation time. |
-| events | Sequence PK, type, nullable actor and task, previous and payload hashes, unique event hash, canonical metadata and time. |
+| `enrollments` | `agent_id` PK, indexed `owner_id`, unique `public_key_ed25519`, canonical `scopes_json` |
+| `registration_challenges` | 64-hex `challenge` PK, `statement_hash`, indexed `expires_at`, optional `consumed_at` |
+| `agents` | `agent_id` FK/PK, `status IN ('ACTIVE','PROBATION','QUARANTINED','REVOKED')`, `reputation BETWEEN 0 AND 1`, integer `stake_total >= 0`, `0 <= stake_locked <= stake_total`, `last_accepted_nonce >= 0`, `key_epoch > 0` |
+| `capabilities` | `capability_id` PK, `agent_id` FK, unique `(agent_id, capability_name)`, input/output schema hashes |
+| `capability_leases` | `lease_id` PK, `agent_id` FK, unique `(agent_id, allowed_scope, key_epoch)`, `expires_at > issued_at` |
+| `tasks` | `task_id` PK, `task_type`, indexed `task_status`, `creator_agent_id` FK, `specification_hash`, timestamps |
+| `receipts` | Reserved Phase 3 receipt table linked to `tasks`, `agents`, and unique `events.sequence_number` |
+| `events` | `sequence_number` PK (`autoincrement=False`), `event_type`, nullable `actor_id`/`task_id`, `previous_hash`, `payload_hash`, unique `event_hash`, canonical `metadata`, `timestamp` |
 
-Timestamps use integer UTC Unix milliseconds. Stake is integral and respects
-`0 <= stake_locked <= stake_total`. Reputation is in [0, 1]. Both start at zero.
-Tasks and receipts have schema only. Event task IDs are correlation values so an admitted
-action does not require an invented task row. Null actors identify local enrollment or
-unattributed authentication failures. Type, actor and task indexes support inspection.
+### Phase 2 (`0002_marketplace.py`)
 
-## Transactions and operation
+| Table | Key and invariants |
+| --- | --- |
+| `agent_availability` | `agent_id` FK/PK, `maximum_concurrency >= 0`, `draining`, indexed `last_heartbeat`, `heartbeat_epoch`, `offline_recorded` |
+| `heartbeats` | Composite PK `(agent_id, nonce)`, `key_epoch`, indexed `received_at`, `signature_reference` |
+| `task_requirements` | `task_id` FK/PK, `terms_json`, indexed `bid_deadline < task_deadline` constraint |
+| `task_history` | `sequence` FK (`events.sequence_number`) PK, indexed `task_id` FK, `status`, `changed_at`, nullable `actor_id` FK |
+| `bids` | `bid_id` PK, `task_id` & `agent_id` FKs, partial unique index `uq_live_bid` on `(task_id, agent_id)` where `status IN ('SUBMITTED','ELIGIBLE','SELECTED')`, unique `auth_sequence` & `signature_reference`, `stake_offered >= 0`, `proposed_execution_time > 0`, `status` domain check |
+| `discovery_runs` | `run_number` PK (monotonic order), unique `discovery_id`, indexed `task_id` FK, `evaluation_timestamp`, `snapshot_json`, `result_json`, `decision_hash`, unique `ledger_sequence` FK |
+| `discovery_candidate_evaluations` | Composite PK `(discovery_id, agent_id)`, indexed `score`, `evaluation_json` |
+| `task_assignments` | `task_id` FK/PK, unique `assignment_id`, `bid_id`, `discovery_id`, `contract_hash`, indexed `agent_id` FK, `contract_json`, `assigned_at`, `released_at` |
+| `stake_reservations` | `task_id` FK (`task_assignments.task_id`) PK, integer `amount >= 0`, `released_at` |
+| `capacity_reservations` | `task_id` FK (`task_assignments.task_id`) PK, indexed `agent_id` FK, indexed `released_at` |
 
-The connection hook enables foreign keys, recursive triggers, WAL and FULL synchronization.
-Explicit read transactions see a snapshot. Every mutating service takes a SQLite
-`BEGIN IMMEDIATE` writer lock before reading mutable state. Concurrent clients wait up
-to the configured timeout. A storage failure aborts the transaction, including any
-pending nonce update. A lost response can still mean a committed action. Check the trace
-and current nonce before deciding whether to submit new work.
+## Immutability triggers and transactions
 
-Registration commits challenge use, identity, capabilities, leases and events together.
-Action rejection commits audit records only. Triggers reject UPDATE, DELETE, sequence
-gaps and replacement collisions on events. Verification recomputes each link in order
-and reports the first missing or malformed sequence.
-
-The default file is `data/aegismesh.sqlite3`. New files use owner-only permissions on
-POSIX. Secure the directory, WAL and shared-memory files together. Use SQLite's online
-backup interface or stop writers and checkpoint before copying. Restoring an older
-database also restores older nonces and requires operator reconciliation. Never put
-the database on a shared network filesystem. There is no automatic event retention
-or challenge cleanup in this phase.
+- **Connection configuration**: `backend/database/session.py:make_engine` uses `NullPool`
+  so SQLite connections close cleanly on check-in without leaving open file handles.
+  Each connection enforces `PRAGMA foreign_keys=ON`, `PRAGMA recursive_triggers=ON`,
+  `PRAGMA journal_mode=WAL`, and `PRAGMA synchronous=FULL`.
+- **Append-only ledger**: `events_no_update`, `events_no_delete`, and `events_sequence`
+  triggers enforce continuous sequence numbers from `1`, unique event hashes, and
+  append-only history.
+- **Immutable task specifications**: `immutable_terms_update` and
+  `immutable_terms_delete` block edits/deletes on `task_requirements`.
+  `immutable_task` blocks updates to `task_id`, `task_type`, `creator_agent_id`,
+  `specification_hash`, and `created_at` on `tasks` once `task_requirements` exists,
+  while allowing `task_status` and `updated_at` state transitions.
+- **Writer lock ordering**: Every mutation and every `Context`-backed marketplace
+  request executes `BEGIN IMMEDIATE` before reading mutable state (`transaction(engine, write=True)`),
+  preventing SQLite read-to-write upgrade deadlocks and serializing concurrent bids,
+  lazy expiries, nonces, and assignments.

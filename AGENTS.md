@@ -1,38 +1,41 @@
 # AegisMesh contributor instructions
 
-Current scope is **Phase 1 only**. Read `PHASES.md` and `docs/PHASE_1_REPORT.md`
-before editing. Leave discovery, real tasks, receipts, scoring, agent execution and
-UI work for separately authorized phases. Tasks and receipts currently have schema only.
+Current scope covers **Phase 1 (Identity, Admission, Ledger)** and **Phase 2
+(Agent Registry, Liveness, Tasks, Bidding, Discovery, Ranking, Atomic Assignment)**.
+Read `PHASES.md`, `docs/PHASE_1_REPORT.md`, and `docs/PHASE_2_REPORT.md` before
+editing. Leave contract execution (Phase 3), EigenTrust-lite propagation and slashing
+(Phase 4), and control-room UI work (Phase 5) for separately authorized phases.
 
 ## Workflow
 
-1. Inspect `git status --short --branch`, remotes and local edits. Preserve the user's work.
-   The expected GitHub repository is `swastikchakrabarty/popcodes`. Verify access and
-   remote history before integration. The initial local branch was prepared without
-   an accessible remote. Never force-push, reset away work or create another GitHub repository.
-2. Work from the repository root in `.venv` with Python 3.12+. Run `make install`
-   and `make migrate` as needed. Keep pins compatible with both CI versions.
-3. Use `make test` and `make demo` during changes. Run `make format`, inspect the diff,
-   then run `make verify`. Report blocked checks accurately. Review the staged diff,
-   secrets and ignored artifacts before a requested commit.
-4. Keep design decisions, roadmap checkboxes, HTTP examples and limitations current.
+1. Inspect `git status --short --branch`, remotes, and local commits. Preserve user work.
+   The expected GitHub repository is `swastikchakrabarty/popcodes`. Never force-push,
+   reset away work, or create another GitHub repository.
+2. Work from the repository root in `.venv` with Python 3.12+. Run `make install` and
+   `make migrate` as needed. Keep dependency pins compatible with Python 3.12 and 3.14.
+3. Run `make test`, `make demo-phase1`, and `make demo-phase2` during development.
+   Run `make format`, inspect the diff, then run `make verify-phase2`. Report blocked
+   checks accurately. Check staged diffs and secrets before committing.
+4. Keep roadmaps, API docs, schema docs, and threat models aligned with code changes.
 
 ## Code and security
 
-- Keep API routes thin. Define strict wire types in `backend/schemas`, protocol rules
-  in `backend/core`, transactions in `backend/services` and storage in `backend/database`.
-- Use type annotations, explicit imports, Ruff at 100 columns and strict Mypy for backend
-  and scripts. Cover new rejection paths and transactional effects with meaningful tests.
-- Use the app factory `backend.app:create_app`. Start it through `make dev`.
-  Never initialize a database with ORM create-all. Add a reviewed Alembic revision for
-  changes to an existing schema. Run upgrade, downgrade and drift checks on disposable data.
-- Preserve the signed wire format and genesis hash. Introduce an explicit new protocol
-  version for incompatible changes. Verify exact key epochs and active leases. Every
-  state-changing operation needs a writer transaction before reading mutable state.
-- Keep private keys client-side. Do not log raw action bodies, secrets or signatures.
-  Never infer an authenticated actor from a failed request. Never commit a database,
-  environment file, private credential, cache or virtual environment.
-- Test and demo databases must be isolated. Maintain concurrency tests with independent
-  connections and assert exactly one acceptance per nonce. Keep a 90% backend coverage gate.
-- SQLite does not provide independent history attestation. Document any new trust boundary.
-  Keep the local operator CLI separate from all public endpoints.
+- Keep API routes thin in `backend/api/`. Define strict wire schemas in
+  `backend/schemas/`, pure protocol/discovery/ranking rules in `backend/core/`,
+  transactional workflows in `backend/services/`, and ORM models in `backend/database/`.
+- Use strict type annotations, explicit imports, Ruff at 100 columns, and strict Mypy
+  across `backend/` and `scripts/`. Keep a >= 95% backend coverage gate in `pyproject.toml`.
+- Use the app factory `backend.app:create_app` with optional `clock` injection for
+  deterministic testing. Never initialize tables with ORM `create_all`; add reviewed
+  Alembic revisions and run upgrade/downgrade/drift checks on disposable databases.
+- Preserve the Phase 1 signed wire format (`aegismesh.action.v1`) and genesis hash
+  (`aegismesh.ledger.v1.genesis`). Acquire a SQLite `BEGIN IMMEDIATE` writer lock before
+  reading mutable state in state-changing flows (`market()` handles lazy expiry inside the
+  same writer transaction).
+- Never trust client-supplied reputation, stake balances, availability, or privilege
+  fields. Keep private keys client-side and never log signatures, secrets, or sensitive
+  task descriptions in the audit ledger or error payloads.
+- Keep test and demo databases isolated in temporary directories. Preserve concurrency
+  tests with independent connections/engines for nonce replay, duplicate assignment, and
+  stake/capacity overcommitment.
+- Keep local operator commands (`scripts/bootstrap.py`) separate from public HTTP routes.
