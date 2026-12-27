@@ -48,19 +48,20 @@ See [the Phase 2 report](docs/PHASE_2_REPORT.md).
 **Dependencies** Phase 2 selection, typed artifact schemas, source-text encoding rules and
 deterministic risk policies agreed before running an audit.
 
-- [ ] Run independent Scout, Verifier and Synthesizer participants with separate credentials.
-- [ ] Have Scout extract obligations, indemnity language and termination triggers with verbatim
+- [x] Run independent Scout, Verifier and Synthesizer participants with separate credentials.
+- [x] Have Scout extract obligations, indemnity language and termination triggers with verbatim
       evidence and exact character start and end offsets.
-- [ ] Have Verifier check schemas, quotes, offsets, source equality and policy outcomes.
+- [x] Have Verifier check schemas, quotes, offsets, source equality and policy outcomes.
       Challenge every unsupported assertion.
-- [ ] Have Synthesizer consume verified material only, cite signed receipts in a structured
+- [x] Have Synthesizer consume verified material only, cite signed receipts in a structured
       memorandum and emit `INSUFFICIENT_EVIDENCE` when required.
-- [ ] Execute a typed DAG, sign every handoff and record co-task receipts.
-- [ ] Bound contradiction retries to one and select a ranked backup when necessary.
-- [ ] Provide a deterministic offline adapter and optional Ollama integration.
+- [x] Execute a typed DAG, sign every handoff and record co-task receipts.
+- [x] Bound contradiction retries to one and select a ranked backup when necessary.
+- [x] Provide a deterministic offline adapter and optional Ollama integration.
 
 **Acceptance** A synthetic fixture reproduces the expected memorandum offline. A changed
 quote fails verification, no unverified claim enters a memo and the retry limit is observable.
+See [the Phase 3 report](docs/PHASE_3_REPORT.md).
 
 ## Phase 4 — Trust, reputation and governance
 

@@ -1,4 +1,4 @@
-name: Phase 1 and Phase 2 verification
+name: Phase 1, 2, and 3 verification
 on: [push, pull_request]
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       - run: make install
-      - run: make verify-phase2
+      - run: make verify-phase3
       - name: Check live Uvicorn responses over loopback
         run: |
           make migrate
@@ -33,7 +33,7 @@ jobs:
           curl --fail -sS http://127.0.0.1:8000/api/v1/agents/search
           curl --fail -sS http://127.0.0.1:8000/api/v1/tasks
           curl --fail -s http://127.0.0.1:8000/docs | grep 'Swagger UI'
-          curl --fail -s http://127.0.0.1:8000/openapi.json | grep -F '"/api/v1/actions"'
+          curl --fail -s http://127.0.0.1:8000/openapi.json | grep -F '"/api/v1/tasks/{task_id}/execute"'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,4 +43,6 @@ jobs:
             artifacts/phase2-tests.xml
             artifacts/phase2_demo.json
             artifacts/phase2_demo.md
+            artifacts/phase3_demo.json
+            artifacts/phase3_demo.md
           if-no-files-found: warn

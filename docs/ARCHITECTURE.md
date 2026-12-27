@@ -21,16 +21,19 @@ flowchart LR
         Market --> Bids[Signed Bidding]
         Market --> Disc["Pure Discovery & Ranking (core/)"]
         Market --> Assign[Atomic Assignment & Reservations]
+        Market --> Audit["Phase 3 Audit Pipeline & Receipts (services/audit_pipeline.py)"]
+        Audit --> Adapters["Pluggable Adapters (Deterministic / Ollama)"]
         API --> Reg[Registry Search & Heartbeats]
         Auth --> Ledger[Append-only Hash Chain]
         Tasks --> Ledger
         Bids --> Ledger
         Disc --> Ledger
         Assign --> Ledger
+        Audit --> Ledger
         Reg --> Ledger
         S --> DB[(SQLite WAL)]
         Ledger --> DB
-        M[Alembic 0001-0002] --> DB
+        M[Alembic 0001-0003] --> DB
     end
     A --> B
     R --> B
@@ -39,11 +42,12 @@ flowchart LR
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
 | HTTP & Boundary | `backend/app.py`, `boundary.py`, `dependencies.py`, `api/` | App factory with clock injection, 128 KiB strict JSON guard, request IDs, OpenAPI |
-| Schemas | `backend/schemas/` | Strict Pydantic v2 wire types (`Signed[T]`, `TaskSpec`, `Offer`, `Discovery`, `AssignmentView`) |
-| Pure Core | `backend/core/` | Canonical JSON & SHA-256, Ed25519 crypto, auth/leases, liveness, eligibility, basis-point ranking, pure discovery replay, ledger verification |
-| Services | `backend/services/` | Transactional workflows: enrollment/registration, revocation, heartbeat/registry, task lifecycle, bidding, discovery evidence, atomic assignment |
-| Persistence | `backend/database/`, `migrations/` | SQLAlchemy 2.x models, `NullPool` SQLite WAL engine with `BEGIN IMMEDIATE`, Alembic `0001` & `0002` with immutability & append-only triggers |
-| CLI & Harness | `scripts/` | Local operator CLI (`bootstrap.py`), isolated Phase 1 & Phase 2 demos, verification runner (`verify_phase1.py`) |
+| Schemas | `backend/schemas/` | Strict Pydantic v2 wire types (`Signed[T]`, `TaskSpec`, `ClaimSet`, `VerdictSet`, `RiskMemo`, `TaskReceiptPayload`) |
+| Pure Core | `backend/core/` | Canonical JSON & SHA-256, Ed25519 crypto, auth/leases, liveness, eligibility, basis-point ranking, UTF-8 span offsets, deterministic policies, DAG rules, ledger verification |
+| Adapters | `backend/adapters/` | Pluggable `DeterministicAdapter` and fail-closed local `OllamaAdapter` (`llama3.2` / `nomic-embed-text`) |
+| Services | `backend/services/` | Transactional workflows: enrollment/registration, revocation, heartbeat/registry, task lifecycle, bidding, discovery evidence, atomic assignment, execution DAG & receipt minting |
+| Persistence | `backend/database/`, `migrations/` | SQLAlchemy 2.x models, `NullPool` SQLite WAL engine with `BEGIN IMMEDIATE`, Alembic `0001`–`0003` with immutability & append-only triggers |
+| CLI & Harness | `scripts/` | Local operator CLI (`bootstrap.py`), isolated Phase 1–3 demos, verification runner (`verify_phase1.py`) |
 
 ## Phase 1 identity and action flows
 
@@ -80,9 +84,20 @@ savepoint rollback semantics (`backend/services/authentication.py:signed_action`
   transitions the task to `ASSIGNED`. Task cancellation or deadline expiry atomically
   releases reservations via `RESERVATION_RELEASED`.
 
-## Ledger flow and Phase 3/4 boundaries
+## Phase 3 multi-agent contract auditing
 
-Every state transition and decision appends to the hash-chained `events` table inside the
-same SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phase 2
-leaves task execution (`IN_PROGRESS -> COMPLETED/FAILED`), verified co-task receipts,
-EigenTrust-lite propagation (`TrustPolicy`), and stake slashing to Phases 3 and 4.
+Assigned tasks (`ASSIGNED`) transition `ASSIGNED -> IN_PROGRESS -> COMPLETED` (or
+`FAILED` on adapter fail-closed abort) via `POST /api/v1/tasks/{task_id}/execute`.
+Three independent agents (`scout_01 -> verifier_01 -> synthesizer_01`, plus optional
+ranked `backup_scout` escalation on attempt 2) execute the typed DAG with exact
+character-offset verification, deterministic risk policy checks, at most 1 bounded
+contradiction retry, `INSUFFICIENT_EVIDENCE` refusal when no claims pass, and signed
+co-task receipts linked to `RECEIPT_MINTED` ledger events. See [Audit DAG](AUDIT_DAG.md).
+
+## Ledger flow and Phase 4 boundaries
+
+Every state transition, discovery run, execution step, and receipt appends to the
+hash-chained `events` table inside the same SQLite transaction, starting from SHA-256
+of `aegismesh.ledger.v1.genesis`. Phase 3 leaves EigenTrust-lite propagation
+(`TrustPolicy`), stake slashing, operator network-freeze governance, and the Next.js
+control room to Phases 4 and 5.

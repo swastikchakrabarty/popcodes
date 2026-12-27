@@ -1,7 +1,7 @@
 # SQLite storage and migrations
 
 Run `make migrate` from the repository root to apply Alembic revisions `0001`
-(foundation) and `0002` (marketplace). Inspect schema state with
+(foundation), `0002` (marketplace), and `0003` (audit executions). Inspect schema state with
 `.venv/bin/python -m alembic current` and `.venv/bin/python -m alembic check`.
 Downgrading to `0001` drops Phase 2 tables and is blocked if any `stake_reservations`
 remain unreleased (`released_at IS NULL`).
@@ -35,6 +35,17 @@ remain unreleased (`released_at IS NULL`).
 | `task_assignments` | `task_id` FK/PK, unique `assignment_id`, `bid_id`, `discovery_id`, `contract_hash`, indexed `agent_id` FK, `contract_json`, `assigned_at`, `released_at` |
 | `stake_reservations` | `task_id` FK (`task_assignments.task_id`) PK, integer `amount >= 0`, `released_at` |
 | `capacity_reservations` | `task_id` FK (`task_assignments.task_id`) PK, indexed `agent_id` FK, indexed `released_at` |
+
+### Phase 3 (`0003_audit_executions.py`)
+
+| Table | Key and invariants |
+| --- | --- |
+| `audit_executions` | `execution_id` PK, indexed `task_id` FK, unique `assignment_id` FK, `status IN ('IN_PROGRESS','COMPLETED','FAILED')`, `retry_count BETWEEN 0 AND 1`, `memo_status IN ('COMPLETE','INSUFFICIENT_EVIDENCE')` or NULL, scout/verifier/synthesizer FKs |
+| `audit_steps` | `step_id` PK, `execution_id` FK, unique `(execution_id, attempt, stage)`, `attempt BETWEEN 1 AND 2`, `stage IN ('SCOUT','VERIFIER','SYNTHESIZER')`, `ledger_sequence` FK |
+| `audit_artifacts` | `artifact_id` PK, `execution_id` FK, unique `step_id` FK, `artifact_type IN ('CLAIM_SET','VERDICT_SET','RISK_MEMO')`, `artifact_hash`, `payload_json`, optional `signature_reference` |
+| `receipt_proofs` | `receipt_id` FK (`receipts.receipt_id`) PK, `execution_id` FK, unique `receipt_hash`, canonical `payload_json`, optional source/verdict signature references |
+
+Downgrading from `0003` to `0002` is blocked if any `audit_executions` row remains `IN_PROGRESS`.
 
 ## Immutability triggers and transactions
 

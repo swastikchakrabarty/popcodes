@@ -18,6 +18,9 @@ racy local clients.
 | Stake or capacity overcommitment across concurrent tasks | SQLite `BEGIN IMMEDIATE` serializes writers; `assign()` re-evaluates fresh capacity and `stake_locked <= stake_total` DB check constraint | None |
 | Tampered task terms, bids, or discovery logs | SQLite immutability triggers on `tasks`/`task_requirements`, Ed25519 signature re-verification on `Bid` & `Contract`, deterministic replay verification on `GET /discovery/{id}` | Host filesystem owner can drop triggers and rewrite DB (mitigated operationally via external ledger head checkpoints) |
 | Duplicate or replayed bids/heartbeats | Strictly increasing per-agent `last_accepted_nonce`, unique `signature_reference`, partial unique index `uq_live_bid` | None |
+| Prompt injection or fabricated quotes in model output | Untrusted contract wrapped in delimiters; `offsets.py` + `policy.py` run deterministically server-side; `OllamaAdapter` fails closed on timeout/bad JSON/span mismatch | Subtle semantic misinterpretation of non-rule clauses in LLM mode |
+| Unverified claims entering final memorandum | `dag.synthesize_memo()` filters strictly to `PASS` + `offset_verified` claims; emits `INSUFFICIENT_EVIDENCE` when empty; rejects tampered memos (`409 unverified_claim_in_memo`) | None |
+| Forged or mismatched co-task handoff receipts | `TaskReceiptPayload` binds receipt ID, task, distinct agents, artifact/verdict hashes, and `RECEIPT_MINTED` sequence; verified on read (`409 forged_receipt`) | Host filesystem compromise (mitigated via external ledger head checkpoints) |
 | Sensitive payload leakage in ledger/errors | Sanitized static `Problem` responses; ledger stores hashes, IDs, and rejection codes only | Public read endpoints expose opaque IDs, bids, and timing on loopback |
 
 ## Operational response

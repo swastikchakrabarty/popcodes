@@ -78,13 +78,11 @@ lifecycle status, maximum concurrency, or lease lifetimes.
 
 ## Audit trail and limitations
 
-All 18+ Phase 2 lifecycle, bid, discovery, and reservation events share the Phase 1
-hash-chained `events` table (`AGENT_HEARTBEAT`, `AGENT_OFFLINE`, `TASK_CREATED`,
-`TASK_PUBLISHED`, `TASK_CANCELLED`, `BID_SUBMITTED`, `BID_REJECTED`, `BID_WITHDRAWN`,
-`DISCOVERY_STARTED`, `CANDIDATE_EVALUATED`, `CANDIDATE_REJECTED`, `DISCOVERY_COMPLETED`,
-`AGENT_SELECTED`, `STAKE_RESERVED`, `CAPACITY_RESERVED`, `TASK_ASSIGNED`,
-`RESERVATION_RELEASED`, `TASK_EXPIRED`). Private keys, raw signatures, and task
-descriptions are excluded from ledger metadata.
+All 18+ Phase 2 events and Phase 3 audit events (`EXECUTION_STARTED`,
+`CLAIM_SET_RECORDED`, `VERDICT_SET_RECORDED`, `CONTRADICTION_RETRY_TRIGGERED`,
+`BACKUP_AGENT_ESCALATED`, `RECEIPT_MINTED`, `EXECUTION_COMPLETED`,
+`EXECUTION_FAILED`) share the Phase 1 hash-chained `events` table. Private keys,
+raw signatures, task descriptions, and raw contract texts are excluded from ledger metadata.
 
 Because SQLite has no external witness, host filesystem compromise could roll back or
 rewrite the local file; external checkpointing of `ledger/head` remains an operational

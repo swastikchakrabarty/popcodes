@@ -57,6 +57,15 @@ Every response includes a server-generated `X-Request-ID` header.
 | POST | `/api/v1/tasks/{task_id}/assign` | 201 | Atomic assignment with signed `Acceptance` (`action="assign_task"`) |
 | GET | `/api/v1/tasks/{task_id}/assignment` | 200 | Verify & return persisted assignment and signed `Contract` |
 
+### Contract execution and co-task receipts (Phase 3)
+
+| Method | Path | Success | Meaning |
+| --- | --- | --- | --- |
+| POST | `/api/v1/tasks/{task_id}/execute` | 201 | Execute 3-agent contract audit DAG (`action="execute_task"`) |
+| GET | `/api/v1/executions/{execution_id}` | 200 | Inspect persisted execution, steps, artifacts, memo, and verified receipts |
+| GET | `/api/v1/tasks/{task_id}/executions` | 200 | Paginated audit executions for `task_id` |
+| GET | `/api/v1/receipts/{receipt_id}` | 200 | Cryptographically verify & return signed co-task `TaskReceiptView` |
+
 ### Actions and audit ledger
 
 | Method | Path | Success | Meaning |
@@ -87,6 +96,8 @@ return `{"items": [...], "limit": ..., "offset": ..., "has_more": ...}`.
 | `POST /tasks/{id}/cancel` (`cancel_task`) | `manage:task` | `ACTIVE` |
 | `POST /tasks/{id}/discover` (`discover`) | `manage:task` | `ACTIVE` |
 | `POST /tasks/{id}/assign` (`assign_task`) | `manage:task` | `ACTIVE` |
+| `POST /tasks/{id}/execute` (`execute_task`) | `manage:task` | `ACTIVE` |
+| Stage handoffs (`submit_claims`, `submit_verdicts`, `submit_memo`) | `emit:claims`, `emit:verdicts`, `emit:memo` | `ACTIVE` (`PROBATION` allowed for assigned Scout) |
 
 Marketplace bid submissions (`Offer` containing `task_specification_hash`) are rejected
 with `403 wrong_target` if sent to `/api/v1/actions`. Every POST marketplace endpoint

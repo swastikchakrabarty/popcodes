@@ -49,3 +49,13 @@ test-phase2:
 
 verify-phase2: verify
 	$(PY) -m scripts.demo_phase2
+
+.PHONY: demo-phase3 test-phase3 verify-phase3
+demo-phase3:
+	$(PY) -m scripts.demo_phase3
+
+test-phase3:
+	$(PY) -m pytest -q tests/phase3
+
+verify-phase3: verify-phase2
+	$(PY) -m scripts.demo_phase3
