@@ -17,6 +17,8 @@ if provided is not None:
     run(provided)
 else:
     engine = make_engine(Settings())
-    with engine.begin() as connection:
-        run(connection)
-    engine.dispose()
+    try:
+        with engine.begin() as connection:
+            run(connection)
+    finally:
+        engine.dispose()

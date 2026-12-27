@@ -7,6 +7,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL, Connection, Engine, create_engine, event
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 
 from backend.config import Settings
 
@@ -24,6 +25,7 @@ def make_engine(settings: Settings) -> Engine:
         URL.create("sqlite", database=str(path)),
         connect_args={"check_same_thread": False, "timeout": settings.busy_timeout_ms / 1000},
         hide_parameters=True,
+        poolclass=NullPool,
     )
 
     @event.listens_for(engine, "connect")
