@@ -37,3 +37,15 @@ demo:
 
 verify:
 	$(PY) -m scripts.verify_phase1
+
+.PHONY: demo-phase1 demo-phase2 test-phase2 verify-phase2
+demo-phase1: demo
+
+demo-phase2:
+	$(PY) -m scripts.demo_phase2
+
+test-phase2:
+	$(PY) -m pytest -q tests/phase2
+
+verify-phase2: verify
+	$(PY) -m scripts.demo_phase2

@@ -1,6 +1,6 @@
 """Timestamps are UTC Unix milliseconds. Only integer units are used for stake."""
 
-from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -121,3 +121,129 @@ class Receipt(Base):
     verifier_verdict_hash: Mapped[str]
     ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"), unique=True)
     created_at: Mapped[int]
+
+
+class Availability(Base):
+    __tablename__ = "agent_availability"
+    __table_args__ = (CheckConstraint("maximum_concurrency >= 0"),)
+
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), primary_key=True)
+    maximum_concurrency: Mapped[int]
+    draining: Mapped[bool] = mapped_column(default=False)
+    last_heartbeat: Mapped[int | None] = mapped_column(index=True)
+    heartbeat_epoch: Mapped[int | None]
+    offline_recorded: Mapped[bool] = mapped_column(default=True)
+
+
+class Heartbeat(Base):
+    __tablename__ = "heartbeats"
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), primary_key=True)
+    nonce: Mapped[int] = mapped_column(primary_key=True)
+    key_epoch: Mapped[int]
+    received_at: Mapped[int] = mapped_column(index=True)
+    signature_reference: Mapped[str]
+
+
+class Requirements(Base):
+    """Separate immutable terms keep legacy task and receipt rows intact."""
+
+    __tablename__ = "task_requirements"
+    __table_args__ = (CheckConstraint("bid_deadline < task_deadline"),)
+
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), primary_key=True)
+    terms_json: Mapped[str]
+    bid_deadline: Mapped[int] = mapped_column(index=True)
+    task_deadline: Mapped[int] = mapped_column(index=True)
+
+
+class TaskHistory(Base):
+    __tablename__ = "task_history"
+    sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"), primary_key=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), index=True)
+    status: Mapped[str]
+    changed_at: Mapped[int]
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("agents.agent_id"))
+
+
+class Bid(Base):
+    __tablename__ = "bids"
+    __table_args__ = (
+        Index(
+            "uq_live_bid",
+            "task_id",
+            "agent_id",
+            unique=True,
+            sqlite_where=text("status IN ('SUBMITTED','ELIGIBLE','SELECTED')"),
+        ),
+        CheckConstraint("stake_offered >= 0 AND proposed_execution_time > 0"),
+        CheckConstraint(
+            "status IN ('SUBMITTED','ELIGIBLE','REJECTED','WITHDRAWN','SELECTED','CANCELLED','EXPIRED')"
+        ),
+    )
+
+    bid_id: Mapped[str] = mapped_column(primary_key=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), index=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    agent_key_epoch: Mapped[int]
+    task_specification_hash: Mapped[str]
+    proposed_execution_time: Mapped[int]
+    stake_offered: Mapped[int]
+    capability_schema_hash: Mapped[str]
+    submitted_at: Mapped[int]
+    auth_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"), unique=True)
+    expires_at: Mapped[int] = mapped_column(index=True)
+    status: Mapped[str]
+    signature_reference: Mapped[str] = mapped_column(unique=True)
+    signed_offer: Mapped[str]
+
+
+class DiscoveryRun(Base):
+    __tablename__ = "discovery_runs"
+    run_number: Mapped[int] = mapped_column(primary_key=True)
+    discovery_id: Mapped[str] = mapped_column(unique=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), index=True)
+    evaluation_timestamp: Mapped[int]
+    snapshot_json: Mapped[str]
+    result_json: Mapped[str]
+    decision_hash: Mapped[str]
+    ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"), unique=True)
+
+
+class CandidateEvaluation(Base):
+    __tablename__ = "discovery_candidate_evaluations"
+    discovery_id: Mapped[str] = mapped_column(
+        ForeignKey("discovery_runs.discovery_id"), primary_key=True
+    )
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), primary_key=True)
+    evaluation_json: Mapped[str]
+    score: Mapped[int | None] = mapped_column(index=True)
+
+
+class Assignment(Base):
+    __tablename__ = "task_assignments"
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), primary_key=True)
+    assignment_id: Mapped[str] = mapped_column(unique=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    discovery_id: Mapped[str] = mapped_column(
+        ForeignKey("discovery_runs.discovery_id"), unique=True
+    )
+    bid_id: Mapped[str] = mapped_column(ForeignKey("bids.bid_id"), unique=True)
+    contract_json: Mapped[str]
+    contract_hash: Mapped[str] = mapped_column(unique=True)
+    assigned_at: Mapped[int]
+    released_at: Mapped[int | None]
+
+
+class StakeReservation(Base):
+    __tablename__ = "stake_reservations"
+    __table_args__ = (CheckConstraint("amount >= 0 AND typeof(amount) = 'integer'"),)
+    task_id: Mapped[str] = mapped_column(ForeignKey("task_assignments.task_id"), primary_key=True)
+    amount: Mapped[int]
+    released_at: Mapped[int | None]
+
+
+class CapacityReservation(Base):
+    __tablename__ = "capacity_reservations"
+    task_id: Mapped[str] = mapped_column(ForeignKey("task_assignments.task_id"), primary_key=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    released_at: Mapped[int | None] = mapped_column(index=True)

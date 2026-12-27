@@ -17,7 +17,7 @@ def main() -> int:
         "ruff check .",
         "ruff format --check .",
         "mypy",
-        "pytest -q --cov=backend --cov-report=term-missing --cov-report=xml:artifacts/coverage.xml",
+        "pytest -q -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning --junitxml=artifacts/phase2-tests.xml --cov=backend --cov-report=term-missing --cov-report=xml:artifacts/coverage.xml",
         "scripts.demo_phase1",
     ]
     failed = []

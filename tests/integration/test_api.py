@@ -17,7 +17,7 @@ async def test_health_docs_and_request_ids(client):
     docs = await client.get("http://offline/docs")
     assert docs.status_code == 200 and "/openapi.json" in docs.text
     schema = (await client.get("http://offline/openapi.json")).json()
-    assert len(schema["paths"]) == 13
+    assert len(schema["paths"]) == 32
     assert "/api/v1/actions" in schema["paths"]
 
 
@@ -105,7 +105,13 @@ class MemoryTransport(asyncio.Transport):
 
 @pytest.mark.parametrize(
     ("path", "expected"),
-    [("/health", b"AegisMesh"), ("/docs", b"Swagger UI"), ("/openapi.json", b"/api/v1/actions")],
+    [
+        ("/health", b"AegisMesh"),
+        ("/docs", b"Swagger UI"),
+        ("/openapi.json", b"/api/v1/actions"),
+        ("/api/v1/agents/search", b'"items":[]'),
+        ("/api/v1/tasks", b'"items":[]'),
+    ],
 )
 async def test_uvicorn_http11(client, app, path, expected):
     transport = MemoryTransport()
@@ -115,6 +121,7 @@ async def test_uvicorn_http11(client, app, path, expected):
         f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode()
     )
     await asyncio.wait_for(transport.closed.wait(), timeout=5)
+    await asyncio.gather(*protocol.tasks)
     protocol.connection_lost(None)
     assert transport.output.startswith(b"HTTP/1.1 200 OK")
     assert expected in transport.output

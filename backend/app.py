@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -6,15 +6,15 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
-from backend.api import actions, agents, health, ledger, traces
+from backend.api import actions, agents, auctions, health, ledger, registry, tasks, traces
 from backend.boundary import Boundary, failure
-from backend.config import Settings
+from backend.config import Settings, now_ms
 from backend.database.session import make_engine
 from backend.exceptions import Problem
 from backend.schemas.responses import Failure
 
 
-def create_app(config: Settings | None = None) -> FastAPI:
+def create_app(config: Settings | None = None, *, clock: Callable[[], int] = now_ms) -> FastAPI:
     settings = config or Settings()
     engine = make_engine(settings)
 
@@ -32,6 +32,7 @@ def create_app(config: Settings | None = None) -> FastAPI:
         responses={code: {"model": Failure} for code in (400, 401, 403, 404, 409, 413, 422, 500)},
     )
     app.state.settings = settings
+    app.state.clock = clock
     app.state.engine = engine
     app.add_middleware(Boundary)
 
@@ -46,6 +47,15 @@ def create_app(config: Settings | None = None) -> FastAPI:
         )
 
     app.include_router(health.router)
-    for router in (health.router, agents.router, actions.router, ledger.router, traces.router):
+    for router in (
+        health.router,
+        registry.router,
+        tasks.router,
+        auctions.router,
+        agents.router,
+        actions.router,
+        ledger.router,
+        traces.router,
+    ):
         app.include_router(router, prefix="/api/v1")
     return app

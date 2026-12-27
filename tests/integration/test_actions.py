@@ -119,13 +119,16 @@ async def test_restart_and_lower_nonce(client, registered, app):
         assert (await fresh.get("ledger/verify")).json()["valid"]
 
 
-async def test_concurrent_independent_engines(app, registered, client):
-    signed = action(registered)
+async def test_concurrent_independent_engines(app, registered, client, monkeypatch):
     async with AsyncExitStack() as stack:
         clients = [
             await stack.enter_async_context(offline_client(create_app(app.state.settings)))
             for _ in range(10)
         ]
+        # Isolate nonce contention from clock skew, which has separate boundary tests.
+        instant = now_ms()
+        monkeypatch.setattr("backend.services.authentication.now_ms", lambda: instant)
+        signed = action(registered, timestamp_ms=instant)
         results = await asyncio.gather(*(c.post("actions", json=signed) for c in clients))
     assert sorted(r.status_code for r in results) == [200] + [409] * 9
     assert all(r.json()["error"]["code"] == "replay" for r in results if r.status_code != 200)

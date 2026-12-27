@@ -26,6 +26,6 @@ def read(db: Database) -> Iterator[Session]:
         yield session
 
 
-Reader = Annotated[Session, Depends(read)]
+Reader = Annotated[Session, Depends(read, scope="function")]
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=2**53 - 1)]

@@ -1,12 +1,31 @@
 from pathlib import Path
 from time import time_ns
+from typing import Annotated, Self
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 def now_ms() -> int:
     return time_ns() // 1_000_000
+
+
+Weight = Annotated[int, Field(ge=0, le=100)]
+
+
+class Weights(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    capability_fit: Weight = 35
+    effective_trust: Weight = 25
+    available_capacity: Weight = 15
+    stake_sufficiency: Weight = 15
+    historical_reliability: Weight = 10
+
+    @model_validator(mode="after")
+    def normalized(self) -> Self:
+        if sum(self.model_dump().values()) != 100:
+            raise ValueError("Ranking weights must total 100")
+        return self
 
 
 class Settings(BaseSettings):
@@ -17,3 +36,15 @@ class Settings(BaseSettings):
     challenge_seconds: int = Field(default=120, ge=1, le=600)
     lease_seconds: int = Field(default=86400, ge=1, le=2592000)
     busy_timeout_ms: int = Field(default=10000, ge=1, le=60000)
+    heartbeat_interval_seconds: int = Field(default=15, ge=1, le=3600)
+    offline_seconds: int = Field(default=45, ge=1, le=86400)
+    maximum_concurrency: int = Field(default=2, ge=0, le=10000)
+    probation_concurrency: int = Field(default=1, ge=0, le=10000)
+    discovery_ttl_seconds: int = Field(default=30, ge=1, le=3600)
+    ranking_weights: Weights = Field(default_factory=Weights)
+
+    @model_validator(mode="after")
+    def intervals(self) -> Self:
+        if self.offline_seconds <= self.heartbeat_interval_seconds:
+            raise ValueError("Offline threshold must exceed heartbeat interval")
+        return self

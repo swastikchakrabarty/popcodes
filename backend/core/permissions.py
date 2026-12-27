@@ -9,4 +9,14 @@ ACTIONS = {
     "submit_bid": "submit:bid",
     "read_task": "read:task",
 }
-GRANTABLE = frozenset(ACTIONS.values())
+MARKET_ACTIONS = {
+    "heartbeat": "agent:heartbeat",
+    "create_task": "manage:task",
+    "publish_task": "manage:task",
+    "cancel_task": "manage:task",
+    "discover": "manage:task",
+    "assign_task": "manage:task",
+    "submit_bid": "submit:bid",
+    "withdraw_bid": "submit:bid",
+}
+GRANTABLE = frozenset(ACTIONS.values()) | frozenset(MARKET_ACTIONS.values())
