@@ -1,0 +1,40 @@
+name: Phase 1 verification
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: make install
+      - run: make verify
+      - name: Check live Uvicorn responses over loopback
+        run: |
+          make migrate
+          .venv/bin/python -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
+          curl --fail -s http://127.0.0.1:8000/api/v1/health
+          curl --fail -s http://127.0.0.1:8000/docs | grep 'Swagger UI'
+          curl --fail -s http://127.0.0.1:8000/openapi.json | grep -F '"/api/v1/actions"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-${{ matrix.python }}
+          path: artifacts/coverage.xml
+          if-no-files-found: warn

@@ -85,7 +85,9 @@ def expect(response: httpx.Response, status: int, reason: str | None = None) -> 
     if response.status_code != status or (
         reason and response.json().get("error", {}).get("code") != reason
     ):
-        raise RuntimeError(f"Unexpected result for {response.request.url.path}: {response.status_code}")
+        raise RuntimeError(
+            f"Unexpected result for {response.request.url.path}: {response.status_code}"
+        )
     print(f"  {status}  {reason or 'accepted'}")
 
 

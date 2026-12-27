@@ -70,7 +70,9 @@ def leases(
     agent_id: Identifier, session: Reader, limit: Limit = 25, offset: Offset = 0
 ) -> Page[LeaseView]:
     require_agent(session, agent_id)
-    query = select(Lease).filter_by(agent_id=agent_id).order_by(Lease.allowed_scope, Lease.key_epoch)
+    query = (
+        select(Lease).filter_by(agent_id=agent_id).order_by(Lease.allowed_scope, Lease.key_epoch)
+    )
     rows = session.scalars(query.offset(offset).limit(limit + 1)).all()
     return Page(
         items=[LeaseView.model_validate(row, from_attributes=True) for row in rows[:limit]],

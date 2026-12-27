@@ -15,7 +15,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def make_engine(settings: Settings) -> Engine:
     path = settings.db_path.resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        path.touch(mode=0o600, exist_ok=False)
+    except FileExistsError:
+        pass
     engine = create_engine(
         URL.create("sqlite", database=str(path)),
         connect_args={"check_same_thread": False, "timeout": settings.busy_timeout_ms / 1000},

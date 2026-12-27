@@ -28,7 +28,9 @@ def enroll(session: Session, identity: Identity, scopes: set[str]) -> None:
         raise Problem(409, "already_enrolled", "Identity or public key already enrolled")
     session.add(
         Enrollment(
-            **identity.model_dump(), scopes_json=canonical(sorted(scopes)).decode(), created_at=now_ms()
+            **identity.model_dump(),
+            scopes_json=canonical(sorted(scopes)).decode(),
+            created_at=now_ms(),
         )
     )
     append(
@@ -98,7 +100,12 @@ def register(session: Session, request: Registration, settings: Settings) -> Age
     append(session, "AGENT_REGISTERED", challenge.statement_hash, actor=data.agent_id)
     for item in data.capabilities:
         session.add(
-            Capability(capability_id=uuid4().hex, agent_id=data.agent_id, created_at=now, **item.model_dump())
+            Capability(
+                capability_id=uuid4().hex,
+                agent_id=data.agent_id,
+                created_at=now,
+                **item.model_dump(),
+            )
         )
         lease = Lease(
             lease_id=uuid4().hex,

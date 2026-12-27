@@ -35,7 +35,9 @@ class Agent(Base):
         CheckConstraint("status IN ('ACTIVE','PROBATION','QUARANTINED','REVOKED')"),
         CheckConstraint("reputation BETWEEN 0 AND 1"),
         CheckConstraint("typeof(stake_total) = 'integer' AND stake_total >= 0"),
-        CheckConstraint("typeof(stake_locked) = 'integer' AND stake_locked BETWEEN 0 AND stake_total"),
+        CheckConstraint(
+            "typeof(stake_locked) = 'integer' AND stake_locked BETWEEN 0 AND stake_total"
+        ),
         CheckConstraint("last_accepted_nonce >= 0 AND key_epoch > 0"),
     )
 

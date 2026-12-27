@@ -86,5 +86,5 @@ class Boundary:
             logger.error("request_id=%s failure=%s", request.state.request_id, type(exc).__name__)
             if started:
                 raise
-            error = Problem(500, "internal_error", "Internal server error")
-            await failure(request, error)(scope, receive, respond)
+            internal = Problem(500, "internal_error", "Internal server error")
+            await failure(request, internal)(scope, receive, respond)

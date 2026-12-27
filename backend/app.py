@@ -41,7 +41,9 @@ def create_app(config: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def routing_error(request: Request, exc: HTTPException) -> JSONResponse:
-        return failure(request, Problem(exc.status_code, "http_error", "Resource or method unavailable"))
+        return failure(
+            request, Problem(exc.status_code, "http_error", "Resource or method unavailable")
+        )
 
     app.include_router(health.router)
     for router in (health.router, agents.router, actions.router, ledger.router, traces.router):

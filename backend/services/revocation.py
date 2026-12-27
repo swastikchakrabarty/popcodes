@@ -29,7 +29,11 @@ def revoke(session: Session, agent_id: str, scope: str | None = None) -> None:
             "LEASE_REVOKED",
             digest(lease.lease_id),
             actor=agent_id,
-            metadata={"lease_id": lease.lease_id, "scope": lease.allowed_scope, "operator": "local"},
+            metadata={
+                "lease_id": lease.lease_id,
+                "scope": lease.allowed_scope,
+                "operator": "local",
+            },
         )
     if scope is None:
         agent.status = "REVOKED"
