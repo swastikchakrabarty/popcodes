@@ -104,3 +104,18 @@ closed with `423 network_frozen`, whereas `/health`, `/api/v1/ledger/verify`,
 Because SQLite has no external witness, host filesystem compromise could roll back or
 rewrite the local file; external checkpointing of `ledger/head` remains an operational
 responsibility. Metadata reads on loopback are unauthenticated in this prototype.
+
+## Phase 6 adversarial validation, canary quarantine & demo reset hygiene
+
+- **Isolated Attack Suite**: `scripts/run_attacks.py` (`make security-suite`) verifies
+  invalid Ed25519 keys/epochs (`401`), concurrent nonce replay (`[200, 409...]`),
+  privilege/scope mismatches (`403`), expired leases (`403`), `PROBATION` concurrency
+  limit (`1`), unverified Sybil reviews (`UNVERIFIED_PAIR = 0 bp`), fabricated span /
+  verdict rejections (`409`), canary trap quarantines (`QUARANTINED` + backup failover),
+  and the documented distinct-owner micro-task honest bypass (`artifacts/report.md`).
+- **Guarded Demo Reset**: `scripts/reset_demo.py` refuses any database path that does not
+  contain `demo` in its filename or reside in a `demo/` directory, preventing accidental
+  loss of user databases.
+- **Container & Credential Hygiene**: `Dockerfile` and `Dockerfile.frontend` run as
+  unprivileged `aegismesh` and `nextjs` users with loopback host bindings (`127.0.0.1`)
+  in `docker-compose.yml` and zero baked keys, `.env`, or `.db` assets.

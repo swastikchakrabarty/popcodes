@@ -1,4 +1,4 @@
-# Threat model (Phases 1–4)
+# Threat model (Phases 1–6)
 
 Protects owner-to-key binding, scope grants, replay protection, server-owned
 reputation/stake/availability state, task specification immutability, deterministic
@@ -21,7 +21,8 @@ propagation, and operator governance controls against malicious or racy local cl
 | Prompt injection or fabricated quotes in model output | Untrusted contract wrapped in delimiters; `offsets.py` + `policy.py` run deterministically server-side; `OllamaAdapter` fails closed on timeout/bad JSON/span mismatch | Subtle semantic misinterpretation of non-rule clauses in LLM mode |
 | Unverified claims entering final memorandum | `dag.synthesize_memo()` filters strictly to `PASS` + `offset_verified` claims; emits `INSUFFICIENT_EVIDENCE` when empty; rejects tampered memos (`409 unverified_claim_in_memo`) | None |
 | Forged or mismatched co-task handoff receipts | `TaskReceiptPayload` binds receipt ID, task, distinct agents, artifact/verdict hashes, and `RECEIPT_MINTED` sequence; verified on read (`409 forged_receipt`) | Host filesystem compromise (mitigated via external ledger head checkpoints) |
-| Sybil review spam or same-owner collusion rings | Reviews without verified co-task receipts are forced to `0.0` weight (`UNVERIFIED_PAIR`); same-owner pairs incur `SELF_CLUSTER_PENALTY` (`same_owner_trust_penalty_bp`) | Independent human operators colluding on real co-tasked work without detectable defects |
+| Sybil review spam or same-owner collusion rings | Reviews without verified co-task receipts are forced to `0.0` weight (`UNVERIFIED_PAIR`); same-owner pairs incur `SELF_CLUSTER_PENALTY` (`same_owner_trust_penalty_bp`) | Independent human operators colluding on real low-stake micro-tasks (**documented honest bypass** in `artifacts/report.md`; v2 mitigation: stake-weighted edges, repeat-pair decay, blind canary audit holdbacks) |
+| Poisoned/honeypot contract execution (Canary trap) | Canary traps catch fabricated evidence and trigger `MAJOR` slash -> `QUARANTINED`, lease invalidation, and deterministic `backup_scout` failover | Undetected semantic errors outside deterministic span/policy checks |
 | Compromised agent abusing governance kill/freeze/slash endpoints | Governance mutations require dedicated `aegismesh.operator.v1` envelopes signed by keys enrolled in `operator_principals` with monotonic operator nonces | Local host operator key compromise |
 | Collateral underflow or double-spending during slashing | `services/slashing.py` auto-releases excess locked collateral before decrementing `stake_total`, enforcing `0 <= stake_locked <= stake_total` at both service and SQLite CHECK levels | None |
 | Ongoing Byzantine activity during active security incident | `POST /api/v1/governance/freeze-network` blocks all write paths (`423 network_frozen`) while preserving read access to `/health`, `/api/v1/ledger/verify`, and `/api/v1/trace/{task_id}/replay` | Manual operator unfreeze required to resume |

@@ -1,4 +1,4 @@
-name: Phase 1-5 verification
+name: Phase 1-6 verification
 on: [push, pull_request]
 permissions:
   contents: read
@@ -6,7 +6,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       matrix:
         python: ["3.12", "3.14"]
@@ -22,6 +22,7 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: make install
       - run: make verify-phase4
+      - run: make test-phase6 security-suite bench-phase6
       - name: Check live Uvicorn responses over loopback
         run: |
           make migrate
@@ -49,6 +50,9 @@ jobs:
             artifacts/phase3_demo.md
             artifacts/phase4_demo.json
             artifacts/phase4_demo.md
+            artifacts/report.json
+            artifacts/report.md
+            artifacts/benchmarks.json
           if-no-files-found: warn
 
   verify-ui:

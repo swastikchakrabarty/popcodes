@@ -34,9 +34,15 @@ verifiable, receipt-backed risk memoranda in an append-only SQLite hash chain.
   Recharts Discovery Auctions & Stake/Reputation charts, React Flow Execution DAG &
   Trust Graphs, `INSUFFICIENT_EVIDENCE` memo views, client-side `@noble/ed25519` signed
   contract & operator controls, and deterministic Task Trace Replay.
+- **Phase 6 (Validation and Submission)**: Isolated defensive adversarial test suite
+  (`scripts/run_attacks.py` generating `artifacts/report.json` and `artifacts/report.md`,
+  including a documented honest bypass with concrete v2 mitigation), guarded demo
+  reset (`scripts/reset_demo.py`), offline micro-benchmarks (`scripts/bench_phase6.py`),
+  non-root multi-stage `Dockerfile` / `Dockerfile.frontend` / `docker-compose.yml`, and
+  complete judge presentation & demo script.
 
-Phase 6 (adversarial security verification & benchmark suite) remains planned in
-[PHASES.md](PHASES.md).
+All 6 planned hackathon phases in [PHASES.md](PHASES.md) are implemented cleanly
+offline-first.
 
 ## Start locally
 
@@ -45,13 +51,16 @@ Use a POSIX shell, GNU Make, and Python 3.12 or later with `venv` and `pip`.
 ```bash
 make install
 make migrate
-make demo-phase1
-make demo-phase2
-make demo-phase3
-make demo-phase4
+make reset-demo
 make install-ui
 make dev
 make dev-ui
+```
+
+Or run the containerized stack (bound to loopback with named volume `aegismesh_data`):
+
+```bash
+docker compose up --build
 ```
 
 `make dev` applies pending migrations before binding Uvicorn to `http://127.0.0.1:8000`
@@ -63,13 +72,13 @@ and demos run offline without external APIs or credentials.
 
 | Command | Purpose |
 | --- | --- |
-| `make test` | Run complete Phase 1–4 Pytest suite |
-| `make test-phase2` / `make test-phase3` / `make test-phase4` | Run Phase 2, Phase 3, or Phase 4 test suites |
+| `make test` | Run complete Phase 1–6 Pytest suite |
+| `make test-phase2` .. `make test-phase4` / `make test-phase6` | Run phase-specific Python suites |
 | `make lint` / `make format` | Ruff lint and formatting checks |
 | `make typecheck` | Strict Mypy across `backend` and `scripts` |
 | `make coverage` | Backend pytest-cov report (95% minimum threshold) |
-| `make verify` / `make verify-phase2` / `make verify-phase3` / `make verify-phase4` | Dependency checks, Alembic checks, Ruff, Mypy, strict-warning coverage, and offline demos |
-| `make test-ui` / `make build-ui` / `make verify-phase5` | Frontend TypeScript, ESLint, Vitest component suite, production `next build`, and full Phase 1–5 verification |
+| `make security-suite` / `make bench-phase6` / `make reset-demo` | Generate adversarial security report (`artifacts/report.{json,md}`), run hardware benchmarks (`artifacts/benchmarks.json`), or safely reset/seed `data/demo_aegismesh.sqlite3` |
+| `make test-ui` / `make build-ui` / `make verify-phase5` / `make verify-phase6` | Run full-stack Python + Next.js verification across all 6 phases |
 
 ## Documentation
 
@@ -83,5 +92,7 @@ and demos run offline without external APIs or credentials.
 - [HTTP contract and signing guide](docs/API.md)
 - [Control Room architecture & proxy guide](docs/CONTROL_ROOM.md)
 - [Security](docs/SECURITY.md) & [Threat model](docs/THREAT_MODEL.md)
-- [Phase 1](docs/PHASE_1_REPORT.md), [Phase 2](docs/PHASE_2_REPORT.md), [Phase 3](docs/PHASE_3_REPORT.md), [Phase 4](docs/PHASE_4_REPORT.md), and [Phase 5](docs/PHASE_5_REPORT.md) reports
+- [Benchmarks & limitations](docs/BENCHMARKS.md)
+- [Judge demo script](docs/DEMO_SCRIPT.md) & [Final presentation](docs/FINAL_PRESENTATION.md)
+- [Phase 1](docs/PHASE_1_REPORT.md), [Phase 2](docs/PHASE_2_REPORT.md), [Phase 3](docs/PHASE_3_REPORT.md), [Phase 4](docs/PHASE_4_REPORT.md), [Phase 5](docs/PHASE_5_REPORT.md), and [Phase 6](docs/PHASE_6_REPORT.md) reports
 - [Engineering decision log](AI_LOG.md)

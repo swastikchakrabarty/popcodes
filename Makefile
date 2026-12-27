@@ -84,3 +84,18 @@ test-ui:
 	cd frontend && npm run typecheck && npm run lint && npm test
 
 verify-phase5: verify-phase4 test-ui build-ui
+
+.PHONY: test-phase6 security-suite bench-phase6 reset-demo verify-phase6
+test-phase6:
+	$(PY) -m pytest -q tests/phase6
+
+security-suite:
+	$(PY) -m scripts.run_attacks
+
+bench-phase6:
+	$(PY) -m scripts.bench_phase6
+
+reset-demo:
+	$(PY) -m scripts.reset_demo
+
+verify-phase6: verify-phase5 test-phase6 security-suite bench-phase6

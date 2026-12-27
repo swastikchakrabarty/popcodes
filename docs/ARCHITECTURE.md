@@ -121,9 +121,13 @@ Control Room wired to `/api/v1` and Server-Sent Events (`/api/v1/ledger/stream`)
 displaying explicit `Disconnected / No Data` states when unreachable and keeping Ed25519
 signing client-side via `@noble/ed25519`. See [Control Room guide](CONTROL_ROOM.md).
 
-## Ledger flow and Phase 6 boundaries
+## Ledger flow and Phase 6 validation & deployment
 
 Every state transition, discovery run, execution step, receipt, trust recomputation,
 slash, and operator control appends to the hash-chained `events` table inside the same
-SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phase 6
-adds adversarial attack simulations, benchmark automation, and deployment hardening.
+SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phase 6 adds
+automated adversarial verification (`scripts/run_attacks.py`), hardware micro-benchmarks
+(`scripts/bench_phase6.py` — see [Benchmarks](BENCHMARKS.md)), guarded demo resets
+(`scripts/reset_demo.py`), non-root multi-stage container images (`Dockerfile`,
+`Dockerfile.frontend`, `docker-compose.yml`), and submission guides
+([Judge Demo Script](DEMO_SCRIPT.md), [Final Presentation](FINAL_PRESENTATION.md)).

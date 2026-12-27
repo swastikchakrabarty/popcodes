@@ -98,12 +98,13 @@ See [the Phase 5 report](docs/PHASE_5_REPORT.md).
 
 **Dependencies** An integrated offline build, reviewed synthetic fixtures and an isolated test network.
 
-- [ ] Exercise invalid identities, replay, unauthorized permissions, unverified reviews,
+- [x] Exercise invalid identities, replay, unauthorized permissions, unverified reviews,
       fabricated evidence and canary validation in defensive scenarios.
-- [ ] Publish measured performance benchmarks and JSON and Markdown reports with limitations.
-- [ ] Finalize architecture, API and Docker deployment documentation.
-- [ ] Rehearse the offline demonstration with a reset restricted to demo data.
-- [ ] Prepare the final presentation and a timed judge demonstration script.
+- [x] Publish measured performance benchmarks and JSON and Markdown reports with limitations.
+- [x] Finalize architecture, API and Docker deployment documentation.
+- [x] Rehearse the offline demonstration with a reset restricted to demo data.
+- [x] Prepare the final presentation and a timed judge demonstration script.
 
 **Acceptance** A fresh isolated installation completes the documented scenario twice,
 produces consistent verdicts, preserves ordinary data and links every claim to evidence.
+See [the Phase 6 report](docs/PHASE_6_REPORT.md).

@@ -1,7 +1,7 @@
 # AI-assisted engineering decisions
 
 This log records architectural choices, alternatives considered, and verification
-evidence across Phases 1–5.
+evidence across Phases 1–6.
 
 ## Phase 1 decisions (Identity, Admission, Ledger)
 
@@ -55,3 +55,17 @@ evidence across Phases 1–5.
 | Sign canonical JSON digests strictly client-side via `@noble/ed25519` + WebCrypto SHA-256 (`src/lib/crypto.ts`) | Server-side key custodial endpoints or unsigned demo bypasses | Preserves Phase 1–4 private-key isolation across both agent task creation/execution and operator kill/freeze controls. Verified by Vitest signature round-trip tests. |
 | Poll SQLite inside short-lived per-tick read transactions in `/api/v1/ledger/stream` instead of holding open sessions | Long-lived DB cursor across `asyncio.sleep()` ticks | Prevents connection-pool exhaustion or SQLite `ResourceWarning`s while supporting `Last-Event-ID` resume and `?once=true` tests. Verified by `test_sse_stream_cors_and_telemetry_endpoints`. |
 | Expose read-only `GET /executions/{id}/artifacts`, `/governance/reviews`, `/governance/slashes` instead of synthetic mocks | Hardcoded placeholder charts in UI | Ensures all React Flow DAG spans, Trust Graph edges, and Recharts stake/reputation views trace directly to persisted SQLite rows or render `"Disconnected / No Data"`. |
+
+## Phase 6 decisions & prototype cut list (Validation & Submission)
+
+| Decision | Alternative considered | Rationale and verification |
+| --- | --- | --- |
+| Document real v1 micro-task credibility-farming bypass openly (`scripts/run_attacks.py`) with concrete v2 mitigation | Hide residual trust-graph weaknesses or add ad-hoc fragile thresholds | Preserves transparent security engineering: demonstrates exact `10000 bp` colluder gain under distinct owners and specifies v2 `log(1+stake)` weights + repeat-pair decay + blind audit holdbacks. Verified by `test_adversarial_security_suite_and_honest_bypass`. |
+| Enforce `assert_safe_demo_path()` on `scripts/reset_demo.py` requiring `'demo'` in filename/folder | Allow unrestricted `--reset` target DB overwrite | Prevents accidental deletion of user databases or production configs during judge demonstrations. Verified by `test_demo_reset_guard_blocks_non_demo_paths_and_resets_demo_cleanly`. |
+| Package non-root multi-stage `Dockerfile` + `Dockerfile.frontend` with runtime `AEGIS_API_ORIGIN` proxy and `127.0.0.1` port bindings | Single-root image or baked build-time backend URLs | Eliminates root container execution and supports Compose internal DNS (`http://backend:8000`) without baking hosts into `.next`. Verified by `test_docker_packaging_defines_non_root_and_healthchecks`. |
+
+### Explicit Hackathon Cut List
+
+1. **On-chain smart contracts, wallets, or gas settlement**: Replaced by deterministic integer collateral accounting in ACID SQLite transactions (`0 <= stake_locked <= stake_total`).
+2. **Multi-node BFT consensus / distributed replication**: Replaced by single-node SQLite WAL + append-only SHA-256 hash chain triggers (`verify_chain()` from genesis).
+3. **Mandatory paid external cloud LLM APIs**: Replaced by offline-first deterministic clause verification (`DeterministicAdapter`) plus fail-closed optional local Ollama (`llama3.2` / `nomic-embed-text`).
