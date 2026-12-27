@@ -1,0 +1,49 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
+from starlette.responses import JSONResponse
+
+from backend.api import actions, agents, health, ledger, traces
+from backend.boundary import Boundary, failure
+from backend.config import Settings
+from backend.database.session import make_engine
+from backend.exceptions import Problem
+from backend.schemas.responses import Failure
+
+
+def create_app(config: Settings | None = None) -> FastAPI:
+    settings = config or Settings()
+    engine = make_engine(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            engine.dispose()
+
+    app = FastAPI(
+        title="AegisMesh",
+        version="1.0.0",
+        lifespan=lifespan,
+        responses={code: {"model": Failure} for code in (400, 401, 403, 404, 409, 413, 422, 500)},
+    )
+    app.state.settings = settings
+    app.state.engine = engine
+    app.add_middleware(Boundary)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, _: RequestValidationError) -> JSONResponse:
+        return failure(request, Problem(422, "invalid_schema", "Request failed schema validation"))
+
+    @app.exception_handler(HTTPException)
+    async def routing_error(request: Request, exc: HTTPException) -> JSONResponse:
+        return failure(request, Problem(exc.status_code, "http_error", "Resource or method unavailable"))
+
+    app.include_router(health.router)
+    for router in (health.router, agents.router, actions.router, ledger.router, traces.router):
+        app.include_router(router, prefix="/api/v1")
+    return app
