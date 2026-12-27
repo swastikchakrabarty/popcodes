@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     maximum_concurrency: int = Field(default=2, ge=0, le=10000)
     probation_concurrency: int = Field(default=1, ge=0, le=10000)
     discovery_ttl_seconds: int = Field(default=30, ge=1, le=3600)
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434")
+    ollama_generation_model: str = Field(default="llama3.2")
+    ollama_embedding_model: str = Field(default="nomic-embed-text")
+    ollama_timeout_seconds: float = Field(default=5.0, ge=0.1, le=120.0)
     ranking_weights: Weights = Field(default_factory=Weights)
 
     @model_validator(mode="after")

@@ -247,3 +247,84 @@ class CapacityReservation(Base):
     task_id: Mapped[str] = mapped_column(ForeignKey("task_assignments.task_id"), primary_key=True)
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
     released_at: Mapped[int | None] = mapped_column(index=True)
+
+
+class AuditExecution(Base):
+    __tablename__ = "audit_executions"
+    __table_args__ = (
+        CheckConstraint("status IN ('IN_PROGRESS','COMPLETED','FAILED')"),
+        CheckConstraint("retry_count BETWEEN 0 AND 1"),
+        CheckConstraint(
+            "memo_status IS NULL OR memo_status IN ('COMPLETE','INSUFFICIENT_EVIDENCE')"
+        ),
+    )
+
+    execution_id: Mapped[str] = mapped_column(primary_key=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), index=True)
+    assignment_id: Mapped[str] = mapped_column(
+        ForeignKey("task_assignments.assignment_id"), unique=True
+    )
+    adapter_name: Mapped[str]
+    status: Mapped[str] = mapped_column(index=True)
+    primary_scout_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"))
+    final_scout_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"))
+    verifier_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"))
+    synthesizer_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"))
+    backup_escalated: Mapped[bool] = mapped_column(default=False)
+    retry_count: Mapped[int] = mapped_column(default=0)
+    source_sha256: Mapped[str]
+    memo_status: Mapped[str | None]
+    failure_reason: Mapped[str | None]
+    memo_json: Mapped[str | None]
+    started_at: Mapped[int]
+    completed_at: Mapped[int | None]
+
+
+class AuditStep(Base):
+    __tablename__ = "audit_steps"
+    __table_args__ = (
+        UniqueConstraint("execution_id", "attempt", "stage"),
+        CheckConstraint("attempt BETWEEN 1 AND 2"),
+        CheckConstraint("stage IN ('SCOUT','VERIFIER','SYNTHESIZER')"),
+    )
+
+    step_id: Mapped[str] = mapped_column(primary_key=True)
+    execution_id: Mapped[str] = mapped_column(
+        ForeignKey("audit_executions.execution_id"), index=True
+    )
+    attempt: Mapped[int]
+    stage: Mapped[str]
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    status: Mapped[str]
+    ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"))
+    created_at: Mapped[int]
+
+
+class AuditArtifact(Base):
+    __tablename__ = "audit_artifacts"
+    __table_args__ = (CheckConstraint("artifact_type IN ('CLAIM_SET','VERDICT_SET','RISK_MEMO')"),)
+
+    artifact_id: Mapped[str] = mapped_column(primary_key=True)
+    execution_id: Mapped[str] = mapped_column(
+        ForeignKey("audit_executions.execution_id"), index=True
+    )
+    step_id: Mapped[str] = mapped_column(ForeignKey("audit_steps.step_id"), unique=True)
+    artifact_type: Mapped[str]
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    artifact_hash: Mapped[str]
+    payload_json: Mapped[str]
+    signature_reference: Mapped[str | None]
+    created_at: Mapped[int]
+
+
+class ReceiptProof(Base):
+    __tablename__ = "receipt_proofs"
+
+    receipt_id: Mapped[str] = mapped_column(ForeignKey("receipts.receipt_id"), primary_key=True)
+    execution_id: Mapped[str] = mapped_column(
+        ForeignKey("audit_executions.execution_id"), index=True
+    )
+    receipt_hash: Mapped[str] = mapped_column(unique=True)
+    payload_json: Mapped[str]
+    from_signature_reference: Mapped[str | None]
+    verdict_signature_reference: Mapped[str | None]

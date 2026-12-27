@@ -67,9 +67,10 @@ def test_canonical_integer_bounds_unicode_and_noncanonical_base64(key):
     assert digest({"s": "\u00e9"}) != digest({"s": "e\u0301"})
     nested = {"z": {"b": 1, "a": 2}, "\u00e9": 1, "a": 0}
     assert canonical(nested) == '{"a":0,"z":{"a":2,"b":1},"é":1}'.encode()
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     pk = public_key(key)
-    tampered_pad = pk[:-2] + ("B=" if pk[-2] == "A" else "A=")
-    with pytest.raises(ValueError):
+    tampered_pad = pk[:-2] + alphabet[alphabet.index(pk[-2]) ^ 1] + "="
+    with pytest.raises(ValueError, match="noncanonical base64"):
         load_public(tampered_pad)
 
 

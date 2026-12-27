@@ -6,7 +6,17 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
-from backend.api import actions, agents, auctions, health, ledger, registry, tasks, traces
+from backend.api import (
+    actions,
+    agents,
+    auctions,
+    executions,
+    health,
+    ledger,
+    registry,
+    tasks,
+    traces,
+)
 from backend.boundary import Boundary, failure
 from backend.config import Settings, now_ms
 from backend.database.session import make_engine
@@ -52,6 +62,7 @@ def create_app(config: Settings | None = None, *, clock: Callable[[], int] = now
         registry.router,
         tasks.router,
         auctions.router,
+        executions.router,
         agents.router,
         actions.router,
         ledger.router,

@@ -25,10 +25,12 @@ def signed_action(
     envelope: Envelope,
     route: str | None = None,
     task_id: str | None = None,
+    *,
+    worker_override: bool = False,
 ) -> Iterator[Agent]:
     body = envelope.body
     body_hash = digest(body.model_dump())
-    worker = route in {"heartbeat", "submit_bid", "withdraw_bid"}
+    worker = worker_override or route in {"heartbeat", "submit_bid", "withdraw_bid"}
     try:
         agent = authenticate(session, envelope, settings, now, worker=worker)
     except Problem as error:

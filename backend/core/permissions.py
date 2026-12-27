@@ -16,6 +16,7 @@ MARKET_ACTIONS = {
     "cancel_task": "manage:task",
     "discover": "manage:task",
     "assign_task": "manage:task",
+    "execute_task": "manage:task",
     "submit_bid": "submit:bid",
     "withdraw_bid": "submit:bid",
 }
