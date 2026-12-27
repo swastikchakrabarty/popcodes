@@ -244,6 +244,16 @@ async def test_contract_integrity_on_read(lab, decision, engine, client):
     response = await client.get("tasks/audit/assignment")
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "corrupt_contract"
+    with transaction(engine, write=True) as db:
+        db.get_one(Assignment, "audit").contract_json = "{"
+    malformed = await client.get("tasks/audit/assignment")
+    assert malformed.status_code == 409 and malformed.json()["error"]["code"] == "corrupt_contract"
+
+
+async def test_malformed_bid_proof_returns_409(lab, decision, engine):
+    with transaction(engine, write=True) as db:
+        db.get_one(Bid, decision["contract_terms"]["bid_id"]).signed_offer = "{"
+    assert (await lab.assign(decision, 409))["error"]["code"] == "invalid_bid_proof"
 
 
 async def test_alternate_no_longer_has_time_to_finish(lab, auction):

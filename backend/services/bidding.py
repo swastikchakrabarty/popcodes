@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,10 @@ def view(bid: Bid) -> BidView:
 
 def verified_offer(db: Session, bid: Bid) -> Signed[Offer]:
     """Re-check the persisted proof against both indexed terms and the registered key."""
-    signed = Signed[Offer].model_validate_json(bid.signed_offer)
+    try:
+        signed = Signed[Offer].model_validate_json(bid.signed_offer)
+    except ValidationError as exc:
+        raise Problem(409, "invalid_bid_proof", "Bid evidence does not match its terms") from exc
     body = signed.body
     key = require_agent(db, bid.agent_id).public_key_ed25519
     if (

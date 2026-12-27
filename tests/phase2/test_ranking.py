@@ -115,3 +115,14 @@ async def test_incompatible_schema_and_no_leased_scope(lab):
     outcome = await lab.discover(spec)
     assert {"MISSING_SCOPE", "SCHEMA_MISMATCH"} <= set(outcome["rejection_reasons"]["scout"])
     assert outcome["rejected_candidates"][0]["score"] is None
+
+
+async def test_malformed_discovery_snapshot_returns_409(lab, client, engine):
+    await lab.pulse("scout")
+    spec = await lab.publish()
+    await lab.bid("scout", spec)
+    outcome = await lab.discover(spec)
+    with transaction(engine, write=True) as db:
+        db.execute(text("UPDATE discovery_runs SET snapshot_json='{'"))
+    res = await client.get("discovery/" + outcome["discovery_id"])
+    assert res.status_code == 409 and res.json()["error"]["code"] == "corrupt_decision"

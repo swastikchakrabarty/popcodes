@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,7 +18,10 @@ from backend.services.tasks import LIVE_BIDS, owned, transition
 
 
 def view(row: Assignment) -> AssignmentView:
-    contract = Contract.model_validate_json(row.contract_json)
+    try:
+        contract = Contract.model_validate_json(row.contract_json)
+    except ValidationError as exc:
+        raise Problem(409, "corrupt_contract", "Stored contract digest mismatch") from exc
     if digest(contract.model_dump()) != row.contract_hash:
         raise Problem(409, "corrupt_contract", "Stored contract digest mismatch")
     return AssignmentView(

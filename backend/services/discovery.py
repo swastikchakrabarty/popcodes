@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -60,8 +61,11 @@ def evidence(db: Session, discovery_id: str) -> Evidence:
     run = db.scalar(select(DiscoveryRun).filter_by(discovery_id=discovery_id))
     if run is None:
         raise Problem(404, "unknown_discovery", "Discovery run not found")
-    decision = Discovery.model_validate_json(run.result_json)
-    inputs = Snapshot.model_validate_json(run.snapshot_json)
+    try:
+        decision = Discovery.model_validate_json(run.result_json)
+        inputs = Snapshot.model_validate_json(run.snapshot_json)
+    except ValidationError as exc:
+        raise Problem(409, "corrupt_decision", "Discovery evidence failed replay") from exc
     replay, _ = evaluate(inputs)
     event = db.get_one(Event, run.ledger_sequence)
     if (
