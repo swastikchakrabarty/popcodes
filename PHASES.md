@@ -82,16 +82,17 @@ See [the Phase 4 report](docs/PHASE_4_REPORT.md).
 
 **Dependencies** Phase 4 governance, bounded event streams and stable, authorized read models.
 
-- [ ] Build a responsive Next.js and TypeScript application with Tailwind CSS.
-- [ ] Show network overview, registry, identity cards and a capability explorer.
-- [ ] Visualize discovery auctions, the live execution DAG and the trust graph using React Flow.
-- [ ] Connect contract submission, the risk memorandum, stake ledger and historical task replay.
-- [ ] Use Recharts for measured quantities and SSE or WebSockets for the security event feed.
-- [ ] Protect human governance controls and display failures, loading and empty states.
-- [ ] Review the high-contrast dark theme, typography, keyboard support and purposeful motion.
+- [x] Build a responsive Next.js and TypeScript application with Tailwind CSS.
+- [x] Show network overview, registry, identity cards and a capability explorer.
+- [x] Visualize discovery auctions, the live execution DAG and the trust graph using React Flow.
+- [x] Connect contract submission, the risk memorandum, stake ledger and historical task replay.
+- [x] Use Recharts for measured quantities and SSE or WebSockets for the security event feed.
+- [x] Protect human governance controls and display failures, loading and empty states.
+- [x] Review the high-contrast dark theme, typography, keyboard support and purposeful motion.
 
 **Acceptance** Every data point traces to a backend response. The interface survives dropped
 connections, supports narrow screens and respects authorization and reduced-motion preferences.
+See [the Phase 5 report](docs/PHASE_5_REPORT.md).
 
 ## Phase 6 — Validation and hackathon submission
 

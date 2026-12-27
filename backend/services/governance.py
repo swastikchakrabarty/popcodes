@@ -21,6 +21,8 @@ from backend.database.models import (
     OperatorAuditAction,
     OperatorPrincipal,
     Receipt,
+    ReviewEdge,
+    SlashEvent,
     Task,
     TaskHistory,
 )
@@ -31,7 +33,9 @@ from backend.schemas.governance import (
     KillResultView,
     NetworkStatusView,
     OperatorAction,
+    ReviewEdgeView,
     SignedOperator,
+    SlashEventView,
     TaskReplayView,
 )
 from backend.services import discovery as discovery_service
@@ -358,3 +362,26 @@ def replay_task(db: Session, task_id: Identifier) -> TaskReplayView:
         agent_reputations=reps,
         replay_hash=digest(summary),
     )
+
+
+def list_reviews(
+    db: Session,
+    *,
+    task_id: str | None = None,
+    agent_id: str | None = None,
+) -> list[ReviewEdgeView]:
+    query = select(ReviewEdge).order_by(ReviewEdge.ledger_sequence.desc(), ReviewEdge.edge_id)
+    if task_id is not None:
+        query = query.where(ReviewEdge.task_id == task_id)
+    if agent_id is not None:
+        query = query.where(
+            (ReviewEdge.reviewer_id == agent_id) | (ReviewEdge.subject_id == agent_id)
+        )
+    return [ReviewEdgeView.model_validate(row, from_attributes=True) for row in db.scalars(query)]
+
+
+def list_slashes(db: Session, *, agent_id: str | None = None) -> list[SlashEventView]:
+    query = select(SlashEvent).order_by(SlashEvent.ledger_sequence.desc(), SlashEvent.slash_id)
+    if agent_id is not None:
+        query = query.where(SlashEvent.agent_id == agent_id)
+    return [SlashEventView.model_validate(row, from_attributes=True) for row in db.scalars(query)]

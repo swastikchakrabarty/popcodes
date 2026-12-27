@@ -9,12 +9,13 @@ Ed25519 private key; no private key ever enters the server.
 ```mermaid
 flowchart LR
     subgraph Untrusted
-        A[Agent signing clients]
+        A[Agent & operator signing clients]
+        UI["Next.js Control Room (frontend/)"]
         R[Metadata & verification readers]
     end
     subgraph Host["Trusted local host"]
         O["Operator CLI (scripts/bootstrap.py)"] --> S[Registration, limits & revocation]
-        B["JSON boundary (backend/boundary.py)"] --> API[FastAPI v1]
+        B["JSON boundary (backend/boundary.py) + CORS"] --> API[FastAPI v1]
         API --> Auth[Envelope Auth & Lease Policy]
         API --> Market["Market Context (lazy expire + BEGIN IMMEDIATE)"]
         Market --> Tasks[TaskSpec & State Machine]
@@ -40,11 +41,13 @@ flowchart LR
         M[Alembic 0001-0004] --> DB
     end
     A --> B
+    UI -->|"/api/* proxy & SSE /ledger/stream"| B
     R --> B
 ```
 
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
+| Control Room UI | `frontend/src/` | Next.js 15 + TypeScript + Tailwind dark dashboard, React Flow DAG & Trust graphs, Recharts stake/ranking charts, client `@noble/ed25519` signing |
 | HTTP & Boundary | `backend/app.py`, `boundary.py`, `dependencies.py`, `api/` | App factory with clock injection, 128 KiB strict JSON guard, request IDs, OpenAPI |
 | Schemas | `backend/schemas/` | Strict Pydantic v2 wire types (`Signed[T]`, `TaskSpec`, `ClaimSet`, `VerdictSet`, `RiskMemo`, `TaskReceiptPayload`, `SignedOperator[T]`) |
 | Pure Core | `backend/core/` | Canonical JSON & SHA-256, Ed25519 crypto, auth/leases, liveness, eligibility, basis-point ranking, UTF-8 span offsets, deterministic policies, DAG rules, EigenTrust-lite graph propagation (`trust_graph.py`), ledger verification |
@@ -111,9 +114,16 @@ slashing (`0 <= stake_locked <= stake_total`), `PROBATION`/`QUARANTINED`/`REVOKE
 transitions, kill-switch revocation, `423` network freezes, and historical trace replay
 (`GET /api/v1/trace/{task_id}/replay`). See [Trust and governance](TRUST_GOVERNANCE.md).
 
-## Ledger flow and Phase 5–6 boundaries
+## Phase 5 Interactive Control Room
+
+[`frontend/`](../frontend/src/components/ControlRoomApp.tsx) hosts the 10-view Next.js
+Control Room wired to `/api/v1` and Server-Sent Events (`/api/v1/ledger/stream`),
+displaying explicit `Disconnected / No Data` states when unreachable and keeping Ed25519
+signing client-side via `@noble/ed25519`. See [Control Room guide](CONTROL_ROOM.md).
+
+## Ledger flow and Phase 6 boundaries
 
 Every state transition, discovery run, execution step, receipt, trust recomputation,
 slash, and operator control appends to the hash-chained `events` table inside the same
-SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phases 1–4
-leave the Next.js control room and adversarial benchmark runner to Phases 5 and 6.
+SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phase 6
+adds adversarial attack simulations, benchmark automation, and deployment hardening.

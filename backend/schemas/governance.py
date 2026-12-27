@@ -137,6 +137,22 @@ class SlashResultView(Strict):
     created_at: int
 
 
+class SlashEventView(Strict):
+    slash_id: Identifier
+    agent_id: Identifier
+    task_id: Identifier | None
+    severity: SlashSeverity
+    amount: int
+    released_locked_amount: int
+    previous_status: Lifecycle
+    new_status: Lifecycle
+    defect_count: int
+    reason: str
+    operator_id: Identifier
+    ledger_sequence: int
+    created_at: int
+
+
 class KillResultView(Strict):
     agent_id: Identifier
     status: Lifecycle

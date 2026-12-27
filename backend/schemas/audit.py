@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -160,6 +160,10 @@ class ExecutionArtifactView(Strict):
     artifact_hash: Hash
     signature_reference: Hash | None = None
     created_at: int
+
+
+class ExecutionArtifactPayloadView(ExecutionArtifactView):
+    payload: dict[str, Any]
 
 
 class ExecutionView(Strict):

@@ -1,4 +1,4 @@
-name: Phase 1-4 verification
+name: Phase 1-5 verification
 on: [push, pull_request]
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           curl --fail -sS http://127.0.0.1:8000/api/v1/agents/search
           curl --fail -sS http://127.0.0.1:8000/api/v1/tasks
           curl --fail -sS http://127.0.0.1:8000/api/v1/governance/status
+          curl --fail -sS 'http://127.0.0.1:8000/api/v1/ledger/stream?once=true' | grep -F 'event: heartbeat'
           curl --fail -s http://127.0.0.1:8000/docs | grep 'Swagger UI'
           curl --fail -s http://127.0.0.1:8000/openapi.json | grep -F '"/api/v1/governance/freeze-network"'
       - uses: actions/upload-artifact@v4
@@ -49,3 +50,24 @@ jobs:
             artifacts/phase4_demo.json
             artifacts/phase4_demo.md
           if-no-files-found: warn
+
+  verify-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

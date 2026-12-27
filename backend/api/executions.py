@@ -8,7 +8,12 @@ from backend.api.tasks import REF
 from backend.database.models import AuditExecution
 from backend.dependencies import Limit, Offset
 from backend.schemas.agents import Identifier
-from backend.schemas.audit import ExecuteRequest, ExecutionView, TaskReceiptView
+from backend.schemas.audit import (
+    ExecuteRequest,
+    ExecutionArtifactPayloadView,
+    ExecutionView,
+    TaskReceiptView,
+)
 from backend.schemas.market import Signed
 from backend.schemas.responses import Page
 from backend.services import audit_pipeline, receipts, tasks
@@ -35,6 +40,13 @@ def execute(
 @router.get("/executions/{execution_id}")
 def detail(execution_id: Identifier, ctx: Context) -> ExecutionView:
     return audit_pipeline.view(ctx.db, audit_pipeline.require_execution(ctx.db, execution_id))
+
+
+@router.get("/executions/{execution_id}/artifacts")
+def execution_artifacts(
+    execution_id: Identifier, ctx: Context
+) -> list[ExecutionArtifactPayloadView]:
+    return audit_pipeline.artifact_payloads(ctx.db, execution_id)
 
 
 @router.get("/tasks/{task_id}/executions")

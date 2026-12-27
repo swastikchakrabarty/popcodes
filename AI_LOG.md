@@ -1,7 +1,7 @@
 # AI-assisted engineering decisions
 
 This log records architectural choices, alternatives considered, and verification
-evidence across Phases 1–4.
+evidence across Phases 1–5.
 
 ## Phase 1 decisions (Identity, Admission, Ledger)
 
@@ -46,3 +46,12 @@ evidence across Phases 1–4.
 | Set `eigentrust_max_iterations` default to `200` (`alpha = 0.85`, tolerance `1e-9`) | Keep iteration cap at `50` | Bipartite co-task graphs decay as `0.85^k`; `50` stops at `~2.96e-4`, whereas `200` reaches `~7.7e-15 < 1e-9` reliably. Verified by `test_eigentrust_zero_receipt_sybil_and_self_cluster_penalty` and `demo_phase4`. |
 | Clamp `0 <= stake_locked <= stake_total` before deducting stake during slashing and use `sa.Double()` in Alembic `0004` | Fail transactions on locked collateral or use `sa.Float()` in migrations | Guarantees slashing never violates SQLite check constraints when active collateral must forfeit first, and keeps `alembic check` free of type-drift on SQLite. Verified by `test_stake_lock_release_and_slashing_transitions` and `test_0004_upgrade_downgrade_preserves_phase1_to_3_data`. |
 | Guard mutation paths with HTTP `423 network_frozen` while keeping `/health`, `/ledger/verify`, and `/trace/*/replay` readable | Shut down FastAPI or return `503` globally | Allows operators and external auditors to verify ledger integrity and replay task timelines during an active incident freeze. Verified by `test_operator_auth_kill_switch_freeze_and_trace_replay`. |
+
+## Phase 5 decisions (Interactive Control Room)
+
+| Decision | Alternative considered | Rationale and verification |
+| --- | --- | --- |
+| Proxy `/api/*` and `/health` through dynamic App Router route handlers (`src/app/api/[...path]/route.ts`) plus `CORSMiddleware` | Build-time `next.config.ts` `rewrites()` or wildcard `*` CORS | Evaluates `AEGIS_API_ORIGIN` dynamically at runtime (for local ports and Docker Compose) while streaming SSE chunks cleanly without buffering. Verified via live Next-to-FastAPI proxy test and `test_sse_stream_cors_and_telemetry_endpoints`. |
+| Sign canonical JSON digests strictly client-side via `@noble/ed25519` + WebCrypto SHA-256 (`src/lib/crypto.ts`) | Server-side key custodial endpoints or unsigned demo bypasses | Preserves Phase 1–4 private-key isolation across both agent task creation/execution and operator kill/freeze controls. Verified by Vitest signature round-trip tests. |
+| Poll SQLite inside short-lived per-tick read transactions in `/api/v1/ledger/stream` instead of holding open sessions | Long-lived DB cursor across `asyncio.sleep()` ticks | Prevents connection-pool exhaustion or SQLite `ResourceWarning`s while supporting `Last-Event-ID` resume and `?once=true` tests. Verified by `test_sse_stream_cors_and_telemetry_endpoints`. |
+| Expose read-only `GET /executions/{id}/artifacts`, `/governance/reviews`, `/governance/slashes` instead of synthetic mocks | Hardcoded placeholder charts in UI | Ensures all React Flow DAG spans, Trust Graph edges, and Recharts stake/reputation views trace directly to persisted SQLite rows or render `"Disconnected / No Data"`. |

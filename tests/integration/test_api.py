@@ -17,10 +17,14 @@ async def test_health_docs_and_request_ids(client):
     docs = await client.get("http://offline/docs")
     assert docs.status_code == 200 and "/openapi.json" in docs.text
     schema = (await client.get("http://offline/openapi.json")).json()
-    assert len(schema["paths"]) == 46
+    assert len(schema["paths"]) == 49
     assert "/api/v1/actions" in schema["paths"]
     assert "/api/v1/tasks/{task_id}/execute" in schema["paths"]
+    assert "/api/v1/executions/{execution_id}/artifacts" in schema["paths"]
     assert "/api/v1/governance/freeze-network" in schema["paths"]
+    assert "/api/v1/governance/reviews" in schema["paths"]
+    assert "/api/v1/governance/slashes" in schema["paths"]
+    assert "/api/v1/ledger/stream" in schema["paths"]
     assert "/api/v1/trace/{task_id}/replay" in schema["paths"]
 
 

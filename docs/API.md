@@ -63,6 +63,7 @@ Every response includes a server-generated `X-Request-ID` header.
 | --- | --- | --- | --- |
 | POST | `/api/v1/tasks/{task_id}/execute` | 201 | Execute 3-agent contract audit DAG (`action="execute_task"`) |
 | GET | `/api/v1/executions/{execution_id}` | 200 | Inspect persisted execution, steps, artifacts, memo, and verified receipts |
+| GET | `/api/v1/executions/{execution_id}/artifacts` | 200 | Decode structured `ClaimSet`, `VerdictSet`, and `RiskMemo` payloads in step order |
 | GET | `/api/v1/tasks/{task_id}/executions` | 200 | Paginated audit executions for `task_id` |
 | GET | `/api/v1/receipts/{receipt_id}` | 200 | Cryptographically verify & return signed co-task `TaskReceiptView` |
 
@@ -74,6 +75,7 @@ Every response includes a server-generated `X-Request-ID` header.
 | GET | `/api/v1/ledger/events` | 200 | Paginated events in ascending `sequence_number` |
 | GET | `/api/v1/ledger/verify` | 200 | Verify chain from genesis (`valid`, `verified_count`, `first_invalid`) |
 | GET | `/api/v1/ledger/head` | 200 | Latest `sequence_number` and `event_hash` |
+| GET | `/api/v1/ledger/stream` | 200 | SSE (`text/event-stream`) ledger feed (`after_sequence`, `Last-Event-ID`, `once`) |
 | GET | `/api/v1/trace/{task_id}` | 200 | Paginated events correlated to `task_id` |
 | GET | `/api/v1/trace/{task_id}/replay` | 200 | Deterministic historical state, discovery, receipt, and ledger replay |
 
@@ -82,8 +84,10 @@ Every response includes a server-generated `X-Request-ID` header.
 | Method | Path | Success | Meaning |
 | --- | --- | --- | --- |
 | POST | `/api/v1/governance/reviews` | 201 | Signed peer review (`action="submit_review"`, requires verified co-task receipt for non-zero weight) |
+| GET | `/api/v1/governance/reviews` | 200 | Paginated review edges (`task_id`, `agent_id` filters) |
 | POST | `/api/v1/governance/recompute-trust` | 200 | Signed operator EigenTrust-lite recomputation (`action="recompute_trust"`) |
 | POST | `/api/v1/governance/slash/{agent_id}` | 200 | Signed operator collateral slash & lifecycle transition (`action="slash_agent"`) |
+| GET | `/api/v1/governance/slashes` | 200 | Paginated slash penalty events (`agent_id` filter) |
 | POST | `/api/v1/governance/kill/{agent_id}` | 200 | Signed operator kill switch (`action="kill_agent"`) |
 | POST | `/api/v1/governance/freeze-network` | 200 | Signed operator network freeze blocking non-governance mutations (`action="freeze_network"`) |
 | POST | `/api/v1/governance/unfreeze-network` | 200 | Signed operator network unfreeze (`action="unfreeze_network"`) |

@@ -1,0 +1,494 @@
+import * as ed from "@noble/ed25519";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ControlRoomApp } from "@/components/ControlRoomApp";
+import {
+  buildExecutionDagGraph,
+  ExecutionDagAndContracts,
+} from "@/components/ExecutionDagAndContracts";
+import { NetworkOverview } from "@/components/NetworkOverview";
+import { buildTrustGraph, TrustAndGovernance } from "@/components/TrustAndGovernance";
+import { aegisApi, ApiError } from "@/lib/api";
+import { canonicalDigestBytes, canonicalDigestHex, canonicalJson } from "@/lib/canonical";
+import { signActionEnvelope, signOperatorEnvelope } from "@/lib/crypto";
+import { parseLedgerEventFrame } from "@/lib/stream";
+import type {
+  ExecutionView,
+  Listing,
+  ReviewEdgeView,
+  TaskSpec,
+} from "@/lib/types";
+
+function makeListing(agentId: string, overrides: Partial<Listing> = {}): Listing {
+  return {
+    agent_id: agentId,
+    owner_id: `owner_${agentId}`,
+    status: "ACTIVE",
+    availability: "ONLINE",
+    last_heartbeat: 1_800_000_000_000,
+    maximum_concurrency: 2,
+    active_tasks: [],
+    workload: 0,
+    available_capacity: 2,
+    heartbeat_interval_seconds: 15,
+    offline_seconds: 45,
+    reputation: 9000,
+    available_stake: 500,
+    capabilities: ["emit:claims"],
+    active_scopes: ["emit:claims", "read:contract"],
+    ...overrides,
+  };
+}
+
+function makeTask(taskId: string, status: TaskSpec["status"] = "COMPLETED"): TaskSpec {
+  return {
+    task_id: taskId,
+    creator_agent_id: "creator",
+    task_type: "AUDIT_CONTRACT_CLAUSES",
+    title: "Test audit task",
+    description: "Synthetic contract check",
+    required_capabilities: ["emit:claims"],
+    required_scopes: ["read:contract"],
+    input_schema_hash: "1".repeat(64),
+    expected_output_schema_hash: "2".repeat(64),
+    minimum_reputation: 0,
+    minimum_effective_trust: 0,
+    minimum_stake: 50,
+    maximum_execution_time: 120,
+    bid_deadline: 1_800_000_100_000,
+    task_deadline: 1_800_000_500_000,
+    priority: 50,
+    maximum_candidates: 10,
+    status,
+    created_at: 1_800_000_000_000,
+    updated_at: 1_800_000_050_000,
+    specification_hash: "3".repeat(64),
+    capability_schema_hash: "4".repeat(64),
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Canonical JSON & Client-Side Ed25519 Signing", () => {
+  it("produces canonical sorted JSON, rejects floats, and creates verifiable Ed25519 envelopes", async () => {
+    expect(canonicalJson({ b: 2, a: 1 })).toBe('{"a":1,"b":2}');
+    expect(() => canonicalJson({ x: 1.5 })).toThrow(/safe integers/i);
+
+    const seed = new Uint8Array(32).fill(7);
+    const seedHex = Array.from(seed, (b) => b.toString(16).padStart(2, "0")).join("");
+    const env = await signActionEnvelope({
+      privateKeyInput: seedHex,
+      agentId: "creator",
+      keyEpoch: 1,
+      scope: "manage:task",
+      nonce: 1,
+      taskId: "task_1",
+      action: "create_task",
+      payload: { title: "Audit" },
+      timestampMs: 1_800_000_000_000,
+    });
+    const pub = await ed.getPublicKeyAsync(seed);
+    const sigBytes = Uint8Array.from(atob(env.signature), (c) => c.charCodeAt(0));
+    const msgBytes = await canonicalDigestBytes(env.body);
+    expect(await ed.verifyAsync(sigBytes, msgBytes, pub)).toBe(true);
+    expect(env.body.payload_hash).toBe(await canonicalDigestHex({ title: "Audit" }));
+
+    const opEnv = await signOperatorEnvelope({
+      privateKeyInput: seedHex,
+      operatorId: "operator_01",
+      nonce: 1,
+      action: "freeze_network",
+      targetId: "network",
+      payload: { reason: "incident" },
+      timestampMs: 1_800_000_000_000,
+    });
+    expect(opEnv.body.protocol).toBe("aegismesh.operator.v1");
+  });
+});
+
+describe("API Client Error States & SSE Frame Guard", () => {
+  it("classifies 401, 403, 409, and 423/503 network_frozen responses cleanly", async () => {
+    for (const [status, code, expectFrozen] of [
+      [401, "invalid_signature", false],
+      [403, "missing_lease", false],
+      [409, "replay", false],
+      [423, "network_frozen", true],
+      [503, "service_unavailable", true],
+    ] as const) {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { code, message: `msg_${code}` },
+            request_id: "req_123",
+          }),
+          { status, headers: { "x-request-id": "req_123" } },
+        ),
+      );
+      await expect(aegisApi.getHealth()).rejects.toMatchObject({
+        name: "ApiError",
+        status,
+        code,
+        isFrozen: expectFrozen,
+      });
+    }
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("ECONNREFUSED"));
+    try {
+      await aegisApi.getHealth();
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).code).toBe("network_unreachable");
+    }
+  });
+
+  it("drops malformed SSE event payloads safely without crashing", () => {
+    expect(parseLedgerEventFrame("not-json")).toBeNull();
+    expect(parseLedgerEventFrame(JSON.stringify({ sequence_number: "bad" }))).toBeNull();
+    const ok = parseLedgerEventFrame(
+      JSON.stringify({
+        sequence_number: 12,
+        event_type: "AGENT_KILLED",
+        actor_id: "rogue_scout",
+        task_id: null,
+        previous_hash: "a".repeat(64),
+        payload_hash: "b".repeat(64),
+        event_hash: "c".repeat(64),
+        metadata: { operator_id: "operator_01" },
+        timestamp: 1_800_000_000_000,
+      }),
+    );
+    expect(ok?.sequence_number).toBe(12);
+    expect(ok?.event_type).toBe("AGENT_KILLED");
+  });
+});
+
+describe("Network Overview, Execution DAG, INSUFFICIENT_EVIDENCE & Governance UI", () => {
+  it("renders Disconnected / No Data offline banner and active freeze alert accurately", () => {
+    const { rerender } = render(
+      <NetworkOverview
+        connected={false}
+        loading={false}
+        errorMessage="ECONNREFUSED"
+        health={null}
+        networkStatus={null}
+        ledgerHead={null}
+        verification={null}
+        agents={[]}
+        tasks={[]}
+        streamStatus="disconnected"
+        malformedStreamCount={0}
+        onRefresh={() => {}}
+      />,
+    );
+    expect(screen.getAllByText(/Disconnected \/ No Data/i).length).toBeGreaterThan(0);
+
+    rerender(
+      <NetworkOverview
+        connected
+        loading={false}
+        errorMessage={null}
+        health={{ status: "ok", service: "AegisMesh" }}
+        networkStatus={{
+          frozen: true,
+          reason: "emergency_audit",
+          updated_by: "operator_01",
+          updated_at: 1_800_000_000_000,
+        }}
+        ledgerHead={{ sequence_number: 42, event_hash: "d".repeat(64) }}
+        verification={{ valid: true, verified_count: 42, first_invalid: null }}
+        agents={[makeListing("scout_01")]}
+        tasks={[makeTask("audit_1")]}
+        streamStatus="live"
+        malformedStreamCount={1}
+        onRefresh={() => {}}
+      />,
+    );
+    expect(screen.getByText(/NETWORK FROZEN BY OPERATOR GOVERNANCE/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/emergency_audit/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/SSE: LIVE \(1 dropped\)/i)).toBeInTheDocument();
+  });
+
+  it("builds DAG nodes with retry/backup failover and renders INSUFFICIENT_EVIDENCE callout", async () => {
+    const exec: ExecutionView = {
+      execution_id: "exec_1",
+      task_id: "audit_refusal",
+      assignment_id: "assign_1",
+      adapter_name: "deterministic",
+      status: "COMPLETED",
+      primary_scout_id: "scout_01",
+      final_scout_id: "backup_scout",
+      verifier_id: "verifier_01",
+      synthesizer_id: "synthesizer_01",
+      backup_escalated: true,
+      retry_count: 1,
+      source_sha256: "e".repeat(64),
+      memo_status: "INSUFFICIENT_EVIDENCE",
+      failure_reason: null,
+      memo: {
+        memo_status: "INSUFFICIENT_EVIDENCE",
+        task_id: "audit_refusal",
+        agent_id: "synthesizer_01",
+        source_sha256: "e".repeat(64),
+        verified_claims: [],
+        omitted_claim_ids: ["claim_bad_span"],
+        policy_flags: [],
+        receipt_references: ["rcpt_1"],
+        summary: "INSUFFICIENT_EVIDENCE: no verified clauses",
+      },
+      steps: [],
+      artifacts: [],
+      receipts: [
+        {
+          receipt_id: "rcpt_1",
+          task_id: "audit_refusal",
+          from_agent: "backup_scout",
+          to_agent: "verifier_01",
+          artifact_hash: "1".repeat(64),
+          verifier_verdict_hash: "2".repeat(64),
+          ledger_sequence: 10,
+          receipt_hash: "3".repeat(64),
+          from_signature_reference: null,
+          verdict_signature_reference: null,
+          created_at: 1_800_000_000_000,
+        },
+      ],
+      started_at: 1_800_000_000_000,
+      completed_at: 1_800_000_001_000,
+    };
+
+    const dag = buildExecutionDagGraph(exec);
+    expect(dag.nodes.map((n) => n.id)).toEqual([
+      "scout_primary",
+      "verifier",
+      "synthesizer",
+      "scout_backup",
+    ]);
+    expect(dag.edges.map((e) => e.id)).toContain("contradiction-retry");
+
+    vi.spyOn(aegisApi, "listTaskExecutions").mockResolvedValue({
+      items: [exec],
+      limit: 25,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getExecutionArtifacts").mockResolvedValue([]);
+
+    render(
+      <ExecutionDagAndContracts
+        connected
+        frozen
+        tasks={[makeTask("audit_refusal")]}
+        onMutated={() => {}}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/INSUFFICIENT_EVIDENCE REFUSAL ENFORCED/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/claim_bad_span/i)).toBeInTheDocument();
+    expect(screen.getByText(/FREEZE ACTIVE \(WRITES WILL RETURN 423\)/i)).toBeInTheDocument();
+  });
+
+  it("constructs Trust Graph with UNVERIFIED_PAIR edges and protects Kill Switch via confirmation", async () => {
+    const reviews: ReviewEdgeView[] = [
+      {
+        edge_id: "e1",
+        task_id: "t1",
+        reviewer_id: "sybil_1",
+        subject_id: "sybil_2",
+        receipt_id: null,
+        rating_bp: 10000,
+        effective_weight_bp: 0,
+        verified: false,
+        self_cluster_penalized: false,
+        rejection_reason: "UNVERIFIED_PAIR",
+        ledger_sequence: 5,
+        created_at: 1_800_000_000_000,
+      },
+      {
+        edge_id: "e2",
+        task_id: "t1",
+        reviewer_id: "verifier_01",
+        subject_id: "scout_01",
+        receipt_id: "rcpt_1",
+        rating_bp: 9500,
+        effective_weight_bp: 9500,
+        verified: true,
+        self_cluster_penalized: false,
+        rejection_reason: null,
+        ledger_sequence: 6,
+        created_at: 1_800_000_000_000,
+      },
+    ];
+    const graph = buildTrustGraph(
+      [makeListing("scout_01"), makeListing("verifier_01"), makeListing("sybil_1"), makeListing("sybil_2")],
+      reviews,
+    );
+    expect(graph.edges[0].label).toBe("UNVERIFIED_PAIR");
+    expect(graph.edges[1].label).toBe("w=9500 bp");
+
+    vi.spyOn(aegisApi, "getGovernanceReviews").mockResolvedValue({
+      items: reviews,
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getGovernanceSlashes").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getAgent").mockResolvedValue({
+      agent_id: "scout_01",
+      owner_id: "owner_scout",
+      public_key_ed25519: "A".repeat(44),
+      display_name: "Scout",
+      status: "ACTIVE",
+      key_epoch: 1,
+      created_at: 1,
+      updated_at: 1,
+      revoked_at: null,
+      reputation: 0.9,
+      stake_total: 500,
+      stake_locked: 100,
+      last_accepted_nonce: 2,
+    });
+    vi.spyOn(aegisApi, "getTrustHistory").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+
+    render(
+      <TrustAndGovernance
+        connected
+        agents={[makeListing("scout_01")]}
+        networkStatus={{ frozen: false, reason: null, updated_by: null, updated_at: 1 }}
+        onMutated={() => {}}
+      />,
+    );
+
+    const killBtn = screen.getByRole("button", { name: /Execute Kill Switch/i });
+    expect(killBtn).toBeDisabled();
+    await waitFor(() => {
+      expect(screen.getByText(/Edges: 2 · Slashes: 0/i)).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(killBtn).toBeEnabled();
+  });
+
+  it("renders ControlRoomApp shell and switches dashboard views cleanly", async () => {
+    vi.spyOn(aegisApi, "getHealth").mockResolvedValue({ status: "ok", service: "AegisMesh" });
+    vi.spyOn(aegisApi, "getNetworkStatus").mockResolvedValue({
+      frozen: false,
+      reason: null,
+      updated_by: null,
+      updated_at: 1_800_000_000_000,
+    });
+    vi.spyOn(aegisApi, "getLedgerHead").mockResolvedValue({
+      sequence_number: 20,
+      event_hash: "a".repeat(64),
+    });
+    vi.spyOn(aegisApi, "verifyLedger").mockResolvedValue({
+      valid: true,
+      verified_count: 20,
+      first_invalid: null,
+    });
+    vi.spyOn(aegisApi, "searchAgents").mockResolvedValue({
+      items: [makeListing("scout_01")],
+      limit: 100,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "listTasks").mockResolvedValue({
+      items: [makeTask("audit_1")],
+      limit: 100,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getLedgerEvents").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getAgent").mockResolvedValue({
+      agent_id: "scout_01",
+      owner_id: "owner_scout_01",
+      public_key_ed25519: "A".repeat(44),
+      display_name: "Scout",
+      status: "ACTIVE",
+      key_epoch: 1,
+      created_at: 1,
+      updated_at: 1,
+      revoked_at: null,
+      reputation: 0.9,
+      stake_total: 500,
+      stake_locked: 0,
+      last_accepted_nonce: 1,
+    });
+    vi.spyOn(aegisApi, "getAgentTrust").mockResolvedValue({
+      agent_id: "scout_01",
+      owner_id: "owner_scout_01",
+      status: "ACTIVE",
+      reputation: 0.9,
+      effective_trust_bp: 9000,
+      stake_total: 500,
+      stake_locked: 0,
+      available_stake: 500,
+      defect_count: 0,
+      key_epoch: 1,
+      verified_edge_count: 1,
+      rejected_edge_count: 0,
+      self_cluster_penalized: false,
+    });
+    vi.spyOn(aegisApi, "getAgentCapabilities").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getAgentLeases").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+
+    render(<ControlRoomApp />);
+    await waitFor(() => {
+      expect(screen.getByText(/OPERATIONAL/i)).toBeInTheDocument();
+    });
+
+    vi.spyOn(aegisApi, "replayTaskTrace").mockResolvedValue({
+      task_id: "audit_1",
+      chain_valid: true,
+      verified_event_count: 20,
+      network_frozen: false,
+      task_status: "COMPLETED",
+      status_timeline: ["DRAFT", "OPEN", "COMPLETED"],
+      event_types: ["TASK_CREATED", "EXECUTION_COMPLETED"],
+      discovery_replays_valid: true,
+      receipt_verifications_valid: true,
+      receipt_ids: [],
+      agent_reputations: { scout_01: 9000 },
+      replay_hash: "f".repeat(64),
+    });
+    vi.spyOn(aegisApi, "getTaskTrace").mockResolvedValue({
+      items: [],
+      limit: 100,
+      offset: 0,
+      has_more: false,
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Replay & Security Feed/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Deterministic Replay Hash/i)).toBeInTheDocument();
+    });
+  });
+});

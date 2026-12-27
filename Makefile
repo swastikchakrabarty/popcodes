@@ -69,3 +69,18 @@ test-phase4:
 
 verify-phase4: verify-phase3
 	$(PY) -m scripts.demo_phase4
+
+.PHONY: install-ui dev-ui build-ui test-ui verify-phase5
+install-ui:
+	cd frontend && npm install --no-audit --no-fund
+
+dev-ui:
+	cd frontend && npm run dev
+
+build-ui:
+	cd frontend && npm run build
+
+test-ui:
+	cd frontend && npm run typecheck && npm run lint && npm test
+
+verify-phase5: verify-phase4 test-ui build-ui

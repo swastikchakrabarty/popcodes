@@ -3,11 +3,11 @@
 Current scope covers **Phase 1 (Identity, Admission, Ledger)**, **Phase 2
 (Agent Registry, Liveness, Tasks, Bidding, Discovery, Ranking, Atomic Assignment)**,
 **Phase 3 (Multi-Agent Contract Auditing, Offsets, Policies, Retries, Receipts)**,
-and **Phase 4 (Trust, Reputation, Slashing, Governance, Kill Switch, Replay)**.
-Read `PHASES.md`, `docs/PHASE_1_REPORT.md`, `docs/PHASE_2_REPORT.md`,
-`docs/PHASE_3_REPORT.md`, and `docs/PHASE_4_REPORT.md` before editing. Leave
-control-room UI work (Phase 5) and adversarial benchmark suites (Phase 6) for
-separately authorized phases.
+**Phase 4 (Trust, Reputation, Slashing, Governance, Kill Switch, Replay)**,
+and **Phase 5 (Next.js Interactive Control Room, SSE Telemetry, Visual Graphs)**.
+Read `PHASES.md`, `docs/PHASE_1_REPORT.md` through `docs/PHASE_5_REPORT.md`, and
+`docs/CONTROL_ROOM.md` before editing. Leave adversarial security & benchmark suites
+(Phase 6) for separately authorized work.
 
 ## Workflow
 
@@ -16,9 +16,8 @@ separately authorized phases.
    reset away work, or create another GitHub repository.
 2. Work from the repository root in `.venv` with Python 3.12+. Run `make install` and
    `make migrate` as needed. Keep dependency pins compatible with Python 3.12 and 3.14.
-3. Run `make test`, `make demo-phase1`, `make demo-phase2`, `make demo-phase3`, and
-   `make demo-phase4`. Run `make format`, inspect the diff, then run
-   `make verify-phase4`.
+3. Run `make test`, `make demo-phase1` through `make demo-phase4`, `make format`, and
+   `make verify-phase5` (which runs TypeScript, ESLint, Vitest, and `next build`).
 4. Keep roadmaps, API docs, schema docs, and threat models aligned with code changes.
 
 ## Code and security
@@ -40,3 +39,6 @@ separately authorized phases.
   action keys in `operator_principals`; review edges carry zero weight without a
   verified co-task receipt (`UNVERIFIED_PAIR`), and `0 <= stake_locked <= stake_total`
   must hold across all slashing paths.
+- Keep all Control Room (`frontend/`) telemetry strictly backed by `/api/v1` and
+  `/api/v1/ledger/stream`; render `Disconnected / No Data` on offline backends and
+  never store or send private seeds to FastAPI.

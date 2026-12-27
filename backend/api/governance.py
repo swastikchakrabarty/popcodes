@@ -28,6 +28,7 @@ from backend.schemas.governance import (
     ReviewEdgeView,
     ReviewSubmission,
     SignedOperator,
+    SlashEventView,
     SlashPayload,
     SlashResultView,
     TrustAgentView,
@@ -244,3 +245,24 @@ def trust_history(
 ) -> Page[ReputationHistoryView]:
     items = trust.trust_history(session, agent_id)
     return page(items, limit, offset)
+
+
+@router.get("/reviews")
+def reviews(
+    session: Reader,
+    task_id: Identifier | None = None,
+    agent_id: Identifier | None = None,
+    limit: Limit = 25,
+    offset: Offset = 0,
+) -> Page[ReviewEdgeView]:
+    return page(governance.list_reviews(session, task_id=task_id, agent_id=agent_id), limit, offset)
+
+
+@router.get("/slashes")
+def slashes(
+    session: Reader,
+    agent_id: Identifier | None = None,
+    limit: Limit = 25,
+    offset: Offset = 0,
+) -> Page[SlashEventView]:
+    return page(governance.list_slashes(session, agent_id=agent_id), limit, offset)

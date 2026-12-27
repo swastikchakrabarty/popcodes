@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     probation_defect_threshold: int = Field(default=1, ge=1, le=100)
     quarantine_defect_threshold: int = Field(default=2, ge=1, le=100)
     revocation_defect_threshold: int = Field(default=3, ge=1, le=100)
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://127.0.0.1:3000", "http://localhost:3000"]
+    )
+    sse_poll_interval_seconds: float = Field(default=0.5, ge=0.05, le=10.0)
+    sse_keepalive_seconds: float = Field(default=5.0, ge=0.5, le=60.0)
     ranking_weights: Weights = Field(default_factory=Weights)
 
     @model_validator(mode="after")

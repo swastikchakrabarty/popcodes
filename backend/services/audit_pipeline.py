@@ -1,6 +1,7 @@
 """Multi-agent contract auditing DAG orchestration, handoff verification, and receipts."""
 
-from typing import cast
+import json
+from typing import Any, cast
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -30,6 +31,7 @@ from backend.schemas.audit import (
     ArtifactKind,
     ClaimSet,
     ExecuteRequest,
+    ExecutionArtifactPayloadView,
     ExecutionArtifactView,
     ExecutionStatus,
     ExecutionStepView,
@@ -248,6 +250,44 @@ def require_execution(db: Session, execution_id: str) -> AuditExecution:
     if row is None:
         raise Problem(404, "execution_not_found", "Unknown audit execution")
     return row
+
+
+def artifact_payloads(db: Session, execution_id: str) -> list[ExecutionArtifactPayloadView]:
+    require_execution(db, execution_id)
+    stage_order = {"CLAIM_SET": 0, "VERDICT_SET": 1, "RISK_MEMO": 2}
+    rows = list(
+        db.execute(
+            select(AuditArtifact, AuditStep.attempt)
+            .join(AuditStep, AuditArtifact.step_id == AuditStep.step_id)
+            .where(AuditArtifact.execution_id == execution_id)
+        ).all()
+    )
+    rows.sort(key=lambda pair: (pair[1], stage_order.get(pair[0].artifact_type, 99)))
+    out: list[ExecutionArtifactPayloadView] = []
+    for row, _attempt in rows:
+        try:
+            decoded: object = json.loads(row.payload_json)
+        except ValueError as exc:
+            raise Problem(
+                409, "corrupt_execution", "Stored audit artifact JSON is invalid"
+            ) from exc
+        if not isinstance(decoded, dict):
+            raise Problem(409, "corrupt_execution", "Stored audit artifact must be a JSON object")
+        payload_dict: dict[str, Any] = decoded
+        out.append(
+            ExecutionArtifactPayloadView(
+                artifact_id=row.artifact_id,
+                execution_id=row.execution_id,
+                step_id=row.step_id,
+                artifact_type=cast(ArtifactKind, row.artifact_type),
+                agent_id=row.agent_id,
+                artifact_hash=row.artifact_hash,
+                signature_reference=row.signature_reference,
+                created_at=row.created_at,
+                payload=payload_dict,
+            )
+        )
+    return out
 
 
 def execute(
