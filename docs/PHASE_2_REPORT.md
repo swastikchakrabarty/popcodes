@@ -1,11 +1,11 @@
 # Phase 2 verification report
 
-**Status** Local implementation, migrations, quality gates, test suite, offline demos,
-and live loopback HTTP checks passed on branch `phase-2`. Remote push and CI run
-verification are pending commit publication.
+**Status** Complete and verified. Local implementation, migrations, quality gates,
+test suite, offline demos, live loopback HTTP checks, remote push, and GitHub Actions
+matrix (`Python 3.12` and `3.14`) all passed on branch `phase-2`.
 
 Verification environment: Linux (`Python 3.14.10`, SQLite WAL), `.venv` isolated
-environment.
+environment, plus GitHub Actions `ubuntu-latest` (`Python 3.12` and `3.14`).
 
 ## Summary of changes
 
@@ -43,6 +43,8 @@ environment.
 | Offline demo (Phase 1) | `make demo-phase1` accepted Scout action, enforced 5 rejection cases, and verified **23** ledger events from genesis |
 | Offline demo (Phase 2) | `make demo-phase2` registered **14** isolated agents, selected `high_rep_scout` (`9400` bp), broke tie between `experienced_scout` and `twin_scout` (`9050` bp), blocked duplicate assignment (`409 not_assignable`), demonstrated zero-eligible-agent exclusion, verified **231** ledger events, and wrote `artifacts/phase2_demo.json` & `artifacts/phase2_demo.md` |
 | Live HTTP loopback | Uvicorn (`127.0.0.1:8765`) returned `200` for `/health`, `/api/v1/health`, `/api/v1/agents/search`, `/api/v1/tasks`, `/api/v1/ledger/head`, `/api/v1/ledger/verify`, `/docs`, `/openapi.json` (`32` paths), and `404` for `/api/v1/tasks/missing` |
+| Codebase metrics | **95** tracked files (**7,224** physical lines, **6,191** non-blank lines); **71** Python files (**5,893** physical lines: `backend/` `3,000`, `migrations/` `513`, `scripts/` `595`, `tests/` `1,785`) |
+| GitHub & CI | Pushed `phase-2` (`dd44ba8`) and `phase-1` (`dc37b87`) to `swastikchakrabarty/popcodes`; GitHub Actions runs [`52138521238`](https://github.com/swastikchakrabarty/popcodes/actions/runs/52138521238) (`phase-2`) and [`52138521071`](https://github.com/swastikchakrabarty/popcodes/actions/runs/52138521071) (`phase-1`) passed on Python `3.12` and `3.14` |
 | Warnings | **0** warnings (`NullPool` + `engine.dispose()` + `fastapi==0.168.0` eliminated Phase 1 `ResourceWarning` and OpenTelemetry deprecation warnings) |
 
 ## Phase 2 auction demo table

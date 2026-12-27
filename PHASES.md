@@ -20,7 +20,7 @@ remote, and permission to run its CI. No model or paid service is required.
 - [x] Demonstrate three isolated client keys, one accepted submission and five rejection cases.
 - [x] Define the CI matrix, migration checks, quality gates and server smoke tests.
 - [x] Confirm the full development install, Ruff, Mypy and at least 90% backend pytest-cov coverage.
-- [ ] Verify a live loopback server and confirm the pushed commit and green GitHub Actions run.
+- [x] Verify a live loopback server and confirm the pushed commit and green GitHub Actions run.
 
 **Acceptance** All boxes above must be checked. Ten identical submissions must produce one
 acceptance. Rejections preserve the legitimate nonce. Verification must locate a corrupted
