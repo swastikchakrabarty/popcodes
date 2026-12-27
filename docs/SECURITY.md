@@ -25,6 +25,16 @@ are set exclusively via the trusted local CLI:
   --agent scout_01 --maximum 2 --stake 500 --no-draining
 ```
 
+Trusted operator governance principals for Phase 4 (`kill`, `freeze-network`,
+`unfreeze-network`, `slash`, `recompute-trust`) are enrolled separately in
+`operator_principals` and must authenticate with dedicated `aegismesh.operator.v1`
+Ed25519 envelopes:
+
+```bash
+.venv/bin/python -m scripts.bootstrap operator \
+  --operator operator_01 --public-key "$OPERATOR_PUBLIC_KEY"
+```
+
 `configure()` refuses to lower `stake_total` below `stake_locked`, guaranteeing active
 collateral reservations cannot be withdrawn while assigned. To revoke a single scope
 lease or permanently disable an agent key:
@@ -78,11 +88,18 @@ lifecycle status, maximum concurrency, or lease lifetimes.
 
 ## Audit trail and limitations
 
-All 18+ Phase 2 events and Phase 3 audit events (`EXECUTION_STARTED`,
-`CLAIM_SET_RECORDED`, `VERDICT_SET_RECORDED`, `CONTRADICTION_RETRY_TRIGGERED`,
-`BACKUP_AGENT_ESCALATED`, `RECEIPT_MINTED`, `EXECUTION_COMPLETED`,
-`EXECUTION_FAILED`) share the Phase 1 hash-chained `events` table. Private keys,
-raw signatures, task descriptions, and raw contract texts are excluded from ledger metadata.
+All Phase 2–4 events (`EXECUTION_STARTED`, `CLAIM_SET_RECORDED`, `VERDICT_SET_RECORDED`,
+`CONTRADICTION_RETRY_TRIGGERED`, `BACKUP_AGENT_ESCALATED`, `RECEIPT_MINTED`,
+`EXECUTION_COMPLETED`, `EXECUTION_FAILED`, `TRUST_RECOMPUTED`, `STAKE_SLASHED`,
+`STAKE_RELEASED`, `AGENT_PROBATED`, `AGENT_QUARANTINED`, `AGENT_KILLED`,
+`NETWORK_FROZEN`, `NETWORK_UNFROZEN`) share the Phase 1 hash-chained `events` table.
+Private keys, raw signatures, task descriptions, and raw contract texts are excluded
+from ledger metadata.
+
+During an active governance incident freeze (`NETWORK_FROZEN`), mutation endpoints fail
+closed with `423 network_frozen`, whereas `/health`, `/api/v1/ledger/verify`,
+`/api/v1/governance/status`, `/api/v1/trace/{task_id}`, and
+`/api/v1/trace/{task_id}/replay` remain readable for forensic audit and replay.
 
 Because SQLite has no external witness, host filesystem compromise could roll back or
 rewrite the local file; external checkpointing of `ledger/head` remains an operational

@@ -15,7 +15,7 @@ from backend.schemas.agents import (
     Statement,
 )
 from backend.schemas.responses import Page
-from backend.services import registration
+from backend.services import governance, registration
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -23,12 +23,14 @@ router = APIRouter(prefix="/agents", tags=["agents"])
 @router.post("/challenge", status_code=201)
 def challenge(data: Intent, db: Database, config: Config) -> Statement:
     with transaction(db, write=True) as session:
+        governance.require_unfrozen(session)
         return registration.issue(session, data, config)
 
 
 @router.post("/register", status_code=201)
 def register(data: Registration, db: Database, config: Config) -> AgentView:
     with transaction(db, write=True) as session:
+        governance.require_unfrozen(session)
         agent = registration.register(session, data, config)
         return AgentView.model_validate(agent, from_attributes=True)
 

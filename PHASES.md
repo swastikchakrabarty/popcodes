@@ -67,15 +67,16 @@ See [the Phase 3 report](docs/PHASE_3_REPORT.md).
 
 **Dependencies** Verified co-task receipts, signed traces and a reviewed local operator model.
 
-- [ ] Require receipts for the review graph, propagate EigenTrust-lite scores and retain history.
-- [ ] Enforce independent owner diversity checks and exclude self-reviews.
-- [ ] Lock and release stake atomically with configurable penalties and defect tracking.
-- [ ] Define accountable transitions for probation, quarantine and agent revocation.
-- [ ] Authenticate human operators and implement a kill switch plus network freeze and unfreeze.
-- [ ] Replay historical traces against the rules in force at execution time.
+- [x] Require receipts for the review graph, propagate EigenTrust-lite scores and retain history.
+- [x] Enforce independent owner diversity checks and exclude self-reviews.
+- [x] Lock and release stake atomically with configurable penalties and defect tracking.
+- [x] Define accountable transitions for probation, quarantine and agent revocation.
+- [x] Authenticate human operators and implement a kill switch plus network freeze and unfreeze.
+- [x] Replay historical traces against the rules in force at execution time.
 
 **Acceptance** Unbacked reviews have zero effect. Accounting reconciles under concurrency.
 An operator can freeze new work, inspect the trace and resume safely. Replay explains each change.
+See [the Phase 4 report](docs/PHASE_4_REPORT.md).
 
 ## Phase 5 — Interactive control room
 

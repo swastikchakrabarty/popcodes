@@ -20,9 +20,17 @@ verifiable, receipt-backed risk memoranda in an append-only SQLite hash chain.
   escalation, `INSUFFICIENT_EVIDENCE` refusal, pluggable `DeterministicAdapter` and
   fail-closed `OllamaAdapter` (`llama3.2` / `nomic-embed-text`), and signed co-task
   handoff receipts.
+- **Phase 4 (Trust, Reputation and Governance)**: Receipt-backed review graph and
+  damped EigenTrust-lite propagation (`backend/core/trust_graph.py`), zero-weight
+  rejection of unverified Sybil pairs (`UNVERIFIED_PAIR`) and same-owner collusion
+  (`SELF_CLUSTER_PENALTY`), atomic stake locking and slashing (`0 <= stake_locked <=
+  stake_total`), automatic `PROBATION` / `QUARANTINED` / `REVOKED` lifecycle
+  enforcement, separate operator Ed25519 governance (`aegismesh.operator.v1`),
+  kill-switch revocation, `423` network freeze/unfreeze incident controls, and
+  deterministic historical trace replay (`GET /api/v1/trace/{task_id}/replay`).
 
-Phases 4–6 (EigenTrust-lite propagation, stake slashing, governance freeze controls,
-Next.js control room, and adversarial benchmark suite) remain planned in [PHASES.md](PHASES.md).
+Phases 5–6 (Next.js control room and adversarial benchmark suite) remain planned in
+[PHASES.md](PHASES.md).
 
 ## Start locally
 
@@ -34,6 +42,7 @@ make migrate
 make demo-phase1
 make demo-phase2
 make demo-phase3
+make demo-phase4
 make dev
 ```
 
@@ -45,22 +54,23 @@ offline without external APIs or credentials.
 
 | Command | Purpose |
 | --- | --- |
-| `make test` | Run complete Phase 1–3 Pytest suite |
-| `make test-phase2` / `make test-phase3` | Run Phase 2 or Phase 3 test suites |
+| `make test` | Run complete Phase 1–4 Pytest suite |
+| `make test-phase2` / `make test-phase3` / `make test-phase4` | Run Phase 2, Phase 3, or Phase 4 test suites |
 | `make lint` / `make format` | Ruff lint and formatting checks |
 | `make typecheck` | Strict Mypy across `backend` and `scripts` |
 | `make coverage` | Backend pytest-cov report (95% minimum threshold) |
-| `make verify` / `make verify-phase2` / `make verify-phase3` | Dependency checks, Alembic checks, Ruff, Mypy, strict-warning coverage, and offline demos |
+| `make verify` / `make verify-phase2` / `make verify-phase3` / `make verify-phase4` | Dependency checks, Alembic checks, Ruff, Mypy, strict-warning coverage, and offline demos |
 
 ## Documentation
 
 - [Roadmap and phase gates](PHASES.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Trust, reputation, slashing, and governance](docs/TRUST_GOVERNANCE.md)
 - [Audit DAG, offsets, policies, and adapters](docs/AUDIT_DAG.md)
 - [Discovery and eligibility](docs/DISCOVERY.md) & [Ranking](docs/RANKING.md)
 - [Task lifecycle and reservations](docs/TASK_LIFECYCLE.md)
 - [Database schema and migrations](docs/DATABASE.md)
 - [HTTP contract and signing guide](docs/API.md)
 - [Security](docs/SECURITY.md) & [Threat model](docs/THREAT_MODEL.md)
-- [Phase 1](docs/PHASE_1_REPORT.md), [Phase 2](docs/PHASE_2_REPORT.md), and [Phase 3](docs/PHASE_3_REPORT.md) reports
+- [Phase 1](docs/PHASE_1_REPORT.md), [Phase 2](docs/PHASE_2_REPORT.md), [Phase 3](docs/PHASE_3_REPORT.md), and [Phase 4](docs/PHASE_4_REPORT.md) reports
 - [Engineering decision log](AI_LOG.md)

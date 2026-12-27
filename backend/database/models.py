@@ -328,3 +328,114 @@ class ReceiptProof(Base):
     payload_json: Mapped[str]
     from_signature_reference: Mapped[str | None]
     verdict_signature_reference: Mapped[str | None]
+
+
+class OperatorPrincipal(Base):
+    __tablename__ = "operator_principals"
+    __table_args__ = (CheckConstraint("last_accepted_nonce >= 0"),)
+
+    operator_id: Mapped[str] = mapped_column(primary_key=True)
+    public_key_ed25519: Mapped[str] = mapped_column(unique=True)
+    last_accepted_nonce: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[int]
+    revoked_at: Mapped[int | None] = mapped_column(default=None)
+
+
+class NetworkGovernance(Base):
+    __tablename__ = "network_governance"
+    __table_args__ = (CheckConstraint("singleton_id = 1"),)
+
+    singleton_id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    frozen: Mapped[bool] = mapped_column(default=False)
+    reason: Mapped[str | None]
+    updated_by: Mapped[str | None]
+    updated_at: Mapped[int]
+
+
+class AgentGovernanceState(Base):
+    __tablename__ = "agent_governance_state"
+    __table_args__ = (CheckConstraint("defect_count >= 0"),)
+
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), primary_key=True)
+    defect_count: Mapped[int] = mapped_column(default=0)
+    last_slashed_at: Mapped[int | None]
+    updated_at: Mapped[int]
+
+
+class ReviewEdge(Base):
+    __tablename__ = "review_edges"
+    __table_args__ = (
+        CheckConstraint("rating_bp BETWEEN 0 AND 10000"),
+        CheckConstraint("effective_weight_bp BETWEEN 0 AND 10000"),
+    )
+
+    edge_id: Mapped[str] = mapped_column(primary_key=True)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.task_id"), index=True)
+    reviewer_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    subject_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    receipt_id: Mapped[str | None]
+    rating_bp: Mapped[int]
+    effective_weight_bp: Mapped[int]
+    verified: Mapped[bool]
+    self_cluster_penalized: Mapped[bool]
+    rejection_reason: Mapped[str | None]
+    ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"))
+    created_at: Mapped[int]
+
+
+class ReputationHistory(Base):
+    __tablename__ = "reputation_history"
+    __table_args__ = (
+        CheckConstraint("previous_reputation BETWEEN 0 AND 1"),
+        CheckConstraint("new_reputation BETWEEN 0 AND 1"),
+        CheckConstraint("score_bp BETWEEN 0 AND 10000"),
+    )
+
+    history_id: Mapped[str] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(index=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    previous_reputation: Mapped[float]
+    new_reputation: Mapped[float]
+    score_bp: Mapped[int]
+    verified_edge_count: Mapped[int]
+    rejected_edge_count: Mapped[int]
+    self_cluster_penalized: Mapped[bool]
+    reason: Mapped[str]
+    ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"))
+    recorded_at: Mapped[int]
+
+
+class SlashEvent(Base):
+    __tablename__ = "slash_events"
+    __table_args__ = (
+        CheckConstraint("severity IN ('MINOR','MAJOR','CRITICAL')"),
+        CheckConstraint("amount >= 0 AND released_locked_amount >= 0 AND defect_count >= 0"),
+    )
+
+    slash_id: Mapped[str] = mapped_column(primary_key=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.agent_id"), index=True)
+    task_id: Mapped[str | None]
+    severity: Mapped[str]
+    amount: Mapped[int]
+    released_locked_amount: Mapped[int]
+    previous_status: Mapped[str]
+    new_status: Mapped[str]
+    defect_count: Mapped[int]
+    reason: Mapped[str]
+    operator_id: Mapped[str] = mapped_column(ForeignKey("operator_principals.operator_id"))
+    ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"), unique=True)
+    created_at: Mapped[int]
+
+
+class OperatorAuditAction(Base):
+    __tablename__ = "operator_audit_actions"
+
+    action_id: Mapped[str] = mapped_column(primary_key=True)
+    operator_id: Mapped[str] = mapped_column(
+        ForeignKey("operator_principals.operator_id"), index=True
+    )
+    action_type: Mapped[str]
+    target_id: Mapped[str | None]
+    payload_hash: Mapped[str]
+    ledger_sequence: Mapped[int] = mapped_column(ForeignKey("events.sequence_number"), unique=True)
+    created_at: Mapped[int]

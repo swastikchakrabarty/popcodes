@@ -9,6 +9,7 @@ from backend.core.permissions import GRANTABLE
 from backend.database.session import make_engine, transaction
 from backend.exceptions import Problem
 from backend.schemas.agents import Identity
+from backend.services.governance import enroll_operator
 from backend.services.registration import enroll
 from backend.services.registry import configure
 from backend.services.revocation import revoke
@@ -32,6 +33,9 @@ def main() -> None:
     limits.add_argument("--maximum", type=int, required=True)
     limits.add_argument("--stake", type=int)
     limits.add_argument("--draining", action=argparse.BooleanOptionalAction, required=True)
+    operator = commands.add_parser("operator")
+    operator.add_argument("--operator", required=True)
+    operator.add_argument("--public-key", required=True)
     args = parser.parse_args()
     if args.operation == "limits" and not 0 <= args.maximum <= 10000:
         parser.error("Maximum must be between 0 and 10000")
@@ -45,6 +49,8 @@ def main() -> None:
                 enroll(session, identity, set(args.scope))
             elif args.operation == "limits":
                 configure(session, args.agent, args.maximum, args.draining, args.stake)
+            elif args.operation == "operator":
+                enroll_operator(session, args.operator, args.public_key)
             else:
                 revoke(session, args.agent, args.scope)
     except Problem as exc:

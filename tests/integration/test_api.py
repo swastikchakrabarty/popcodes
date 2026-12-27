@@ -17,9 +17,11 @@ async def test_health_docs_and_request_ids(client):
     docs = await client.get("http://offline/docs")
     assert docs.status_code == 200 and "/openapi.json" in docs.text
     schema = (await client.get("http://offline/openapi.json")).json()
-    assert len(schema["paths"]) == 36
+    assert len(schema["paths"]) == 46
     assert "/api/v1/actions" in schema["paths"]
     assert "/api/v1/tasks/{task_id}/execute" in schema["paths"]
+    assert "/api/v1/governance/freeze-network" in schema["paths"]
+    assert "/api/v1/trace/{task_id}/replay" in schema["paths"]
 
 
 @pytest.mark.parametrize(

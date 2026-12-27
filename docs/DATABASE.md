@@ -1,7 +1,8 @@
 # SQLite storage and migrations
 
 Run `make migrate` from the repository root to apply Alembic revisions `0001`
-(foundation), `0002` (marketplace), and `0003` (audit executions). Inspect schema state with
+(foundation), `0002` (marketplace), `0003` (audit executions), and `0004` (trust &
+governance). Inspect schema state with
 `.venv/bin/python -m alembic current` and `.venv/bin/python -m alembic check`.
 Downgrading to `0001` drops Phase 2 tables and is blocked if any `stake_reservations`
 remain unreleased (`released_at IS NULL`).
@@ -46,6 +47,18 @@ remain unreleased (`released_at IS NULL`).
 | `receipt_proofs` | `receipt_id` FK (`receipts.receipt_id`) PK, `execution_id` FK, unique `receipt_hash`, canonical `payload_json`, optional source/verdict signature references |
 
 Downgrading from `0003` to `0002` is blocked if any `audit_executions` row remains `IN_PROGRESS`.
+
+### Phase 4 (`0004_trust_governance.py`)
+
+| Table | Key and invariants |
+| --- | --- |
+| `operator_principals` | `operator_id` PK, unique `public_key_ed25519`, `last_accepted_nonce >= 0`, `revoked_at` |
+| `network_governance` | `singleton_id = 1` PK constraint, `frozen`, `reason`, `updated_by`, `updated_at` |
+| `agent_governance_state` | `agent_id` FK (`agents.agent_id`) PK, `defect_count >= 0`, `last_slashed_at`, `updated_at` |
+| `review_edges` | `edge_id` PK, `task_id`/`reviewer_id`/`subject_id` FKs, `rating_bp` & `effective_weight_bp` in `[0, 10000]`, `verified`, `self_cluster_penalized`, `rejection_reason`, `ledger_sequence` FK |
+| `reputation_history` | `history_id` PK, indexed `run_id`, `agent_id` FK, `previous_reputation`/`new_reputation` in `[0, 1]`, `score_bp` in `[0, 10000]`, `ledger_sequence` FK |
+| `slash_events` | `slash_id` PK, `agent_id` FK, `severity IN ('MINOR','MAJOR','CRITICAL')`, non-negative `amount`/`released_locked_amount`/`defect_count`, `operator_id` FK, unique `ledger_sequence` FK |
+| `operator_audit_actions` | `action_id` PK, `operator_id` FK, `action_type`, `target_id`, `payload_hash`, unique `ledger_sequence` FK |
 
 ## Immutability triggers and transactions
 

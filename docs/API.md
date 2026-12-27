@@ -75,6 +75,21 @@ Every response includes a server-generated `X-Request-ID` header.
 | GET | `/api/v1/ledger/verify` | 200 | Verify chain from genesis (`valid`, `verified_count`, `first_invalid`) |
 | GET | `/api/v1/ledger/head` | 200 | Latest `sequence_number` and `event_hash` |
 | GET | `/api/v1/trace/{task_id}` | 200 | Paginated events correlated to `task_id` |
+| GET | `/api/v1/trace/{task_id}/replay` | 200 | Deterministic historical state, discovery, receipt, and ledger replay |
+
+### Trust, slashing, and operator governance (Phase 4)
+
+| Method | Path | Success | Meaning |
+| --- | --- | --- | --- |
+| POST | `/api/v1/governance/reviews` | 201 | Signed peer review (`action="submit_review"`, requires verified co-task receipt for non-zero weight) |
+| POST | `/api/v1/governance/recompute-trust` | 200 | Signed operator EigenTrust-lite recomputation (`action="recompute_trust"`) |
+| POST | `/api/v1/governance/slash/{agent_id}` | 200 | Signed operator collateral slash & lifecycle transition (`action="slash_agent"`) |
+| POST | `/api/v1/governance/kill/{agent_id}` | 200 | Signed operator kill switch (`action="kill_agent"`) |
+| POST | `/api/v1/governance/freeze-network` | 200 | Signed operator network freeze blocking non-governance mutations (`action="freeze_network"`) |
+| POST | `/api/v1/governance/unfreeze-network` | 200 | Signed operator network unfreeze (`action="unfreeze_network"`) |
+| GET | `/api/v1/governance/status` | 200 | Read network freeze status |
+| GET | `/api/v1/governance/trust/{agent_id}` | 200 | Read agent trust, defect count, stake, and edge summary |
+| GET | `/api/v1/governance/trust-history/{agent_id}` | 200 | Paginated historical `ReputationHistory` snapshots |
 
 Static agent paths (`/agents/challenge`, `/agents/register`, `/agents/heartbeat`,
 `/agents/search`) are mounted before `/agents/{agent_id}` in `backend/app.py` so they
@@ -97,6 +112,8 @@ return `{"items": [...], "limit": ..., "offset": ..., "has_more": ...}`.
 | `POST /tasks/{id}/discover` (`discover`) | `manage:task` | `ACTIVE` |
 | `POST /tasks/{id}/assign` (`assign_task`) | `manage:task` | `ACTIVE` |
 | `POST /tasks/{id}/execute` (`execute_task`) | `manage:task` | `ACTIVE` |
+| `POST /governance/reviews` (`submit_review`) | `submit:review` | `ACTIVE` |
+| `POST /governance/*` (`kill_agent`, `freeze_network`, `unfreeze_network`, `recompute_trust`, `slash_agent`) | `aegismesh.operator.v1` | Enrolled `OperatorPrincipal` |
 | Stage handoffs (`submit_claims`, `submit_verdicts`, `submit_memo`) | `emit:claims`, `emit:verdicts`, `emit:memo` | `ACTIVE` (`PROBATION` allowed for assigned Scout) |
 
 Marketplace bid submissions (`Offer` containing `task_specification_hash`) are rejected
@@ -144,4 +161,5 @@ def signed_request(private_key, agent_id, action, scope, task_id, nonce, payload
 | 409 | Used challenge, duplicate registration/task/bid, nonce replay, invalid transition, stale discovery/specification, contract/proof mismatch, or corrupt evidence |
 | 413 | Incoming POST body exceeds 128 KiB |
 | 422 | Invalid schema, unknown extra field, protocol literal, or invalid pagination/sort query |
+| 423 | Network frozen by operator governance (`network_frozen`) |
 | 500 | Unexpected storage or internal error |

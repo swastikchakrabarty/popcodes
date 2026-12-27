@@ -84,9 +84,12 @@ def signed_action(
 
 
 def admit(engine: Engine, settings: Settings, envelope: Envelope) -> Accepted:
+    from backend.services.governance import require_unfrozen
+
     failure: Problem | None = None
     with transaction(engine, write=True) as session:
         try:
+            require_unfrozen(session)
             with signed_action(session, settings, now_ms(), envelope):
                 pass
         except Problem as error:

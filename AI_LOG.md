@@ -1,7 +1,7 @@
 # AI-assisted engineering decisions
 
 This log records architectural choices, alternatives considered, and verification
-evidence across Phases 1 and 2.
+evidence across Phases 1–4.
 
 ## Phase 1 decisions (Identity, Admission, Ledger)
 
@@ -36,3 +36,13 @@ evidence across Phases 1 and 2.
 | Re-run `offsets.py` and `policy.py` deterministically server-side regardless of adapter or signed verdicts | Trust `OllamaAdapter` or client `offset_verified` flags | Prevents prompt-injected or forged spans/verdicts from bypassing verification (`409 verdict_mismatch` / `409 unverified_claim_in_memo`). Verified by `test_ollama_adapter_success_and_fail_closed` and `test_forged_handoff_and_forged_receipt_detection`. |
 | Preserve Phase 1 `receipts` table untouched and add `receipt_proofs`, `audit_executions`, `audit_steps`, `audit_artifacts` in `0003` | Alter `0001` `receipts` table columns in place | Maintains Phase 1–2 schema compatibility and clean `0003 -> 0002` downgrade. Verified by `test_0003_upgrade_downgrade_preserves_phase1_and_phase2_data`. |
 | Catch `AdapterError` cleanly inside `audit_pipeline.execute()` to commit `EXECUTION_FAILED` and release reservations | Raise uncaught exception through `signed_action()` savepoint | Prevents tasks from stalling `IN_PROGRESS` or leaking stake/capacity locks when `OllamaAdapter` fails closed. Verified by `test_ollama_fail_closed_releases_reservations_and_logs_failure`. |
+
+## Phase 4 decisions (Trust, Reputation, Slashing & Governance)
+
+| Decision | Alternative considered | Rationale and verification |
+| --- | --- | --- |
+| Segregate operator governance into `operator_principals` and `aegismesh.operator.v1` envelopes | Reuse agent action keys with a privileged scope string | Keeps operator kill-switch, slashing, and network freeze controls independent of agent lifecycle revocation or compromised agent scopes. Verified by `test_operator_auth_kill_switch_freeze_and_trace_replay`. |
+| Gate all review edges through verified co-task `receipts` (`UNVERIFIED_PAIR`) and owner diversity (`SELF_CLUSTER_PENALTY`) | Accept arbitrary signed peer reviews | Eliminates zero-work Sybil review farming and same-owner cluster inflation (`weight = 0.0`). Verified by `test_eigentrust_zero_receipt_sybil_and_self_cluster_penalty`. |
+| Set `eigentrust_max_iterations` default to `200` (`alpha = 0.85`, tolerance `1e-9`) | Keep iteration cap at `50` | Bipartite co-task graphs decay as `0.85^k`; `50` stops at `~2.96e-4`, whereas `200` reaches `~7.7e-15 < 1e-9` reliably. Verified by `test_eigentrust_zero_receipt_sybil_and_self_cluster_penalty` and `demo_phase4`. |
+| Clamp `0 <= stake_locked <= stake_total` before deducting stake during slashing and use `sa.Double()` in Alembic `0004` | Fail transactions on locked collateral or use `sa.Float()` in migrations | Guarantees slashing never violates SQLite check constraints when active collateral must forfeit first, and keeps `alembic check` free of type-drift on SQLite. Verified by `test_stake_lock_release_and_slashing_transitions` and `test_0004_upgrade_downgrade_preserves_phase1_to_3_data`. |
+| Guard mutation paths with HTTP `423 network_frozen` while keeping `/health`, `/ledger/verify`, and `/trace/*/replay` readable | Shut down FastAPI or return `503` globally | Allows operators and external auditors to verify ledger integrity and replay task timelines during an active incident freeze. Verified by `test_operator_auth_kill_switch_freeze_and_trace_replay`. |

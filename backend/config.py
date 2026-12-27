@@ -45,10 +45,24 @@ class Settings(BaseSettings):
     ollama_generation_model: str = Field(default="llama3.2")
     ollama_embedding_model: str = Field(default="nomic-embed-text")
     ollama_timeout_seconds: float = Field(default=5.0, ge=0.1, le=120.0)
+    eigentrust_alpha: float = Field(default=0.85, ge=0.05, le=0.99)
+    eigentrust_max_iterations: int = Field(default=200, ge=1, le=500)
+    same_owner_trust_penalty_bp: int = Field(default=0, ge=0, le=10000)
+    minor_slash_amount: int = Field(default=50, ge=0, le=2**53 - 1)
+    major_slash_amount: int = Field(default=200, ge=0, le=2**53 - 1)
+    probation_defect_threshold: int = Field(default=1, ge=1, le=100)
+    quarantine_defect_threshold: int = Field(default=2, ge=1, le=100)
+    revocation_defect_threshold: int = Field(default=3, ge=1, le=100)
     ranking_weights: Weights = Field(default_factory=Weights)
 
     @model_validator(mode="after")
     def intervals(self) -> Self:
         if self.offline_seconds <= self.heartbeat_interval_seconds:
             raise ValueError("Offline threshold must exceed heartbeat interval")
+        if not (
+            self.probation_defect_threshold
+            < self.quarantine_defect_threshold
+            < self.revocation_defect_threshold
+        ):
+            raise ValueError("Defect thresholds must strictly increase")
         return self

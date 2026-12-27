@@ -31,9 +31,13 @@ flowchart LR
         Assign --> Ledger
         Audit --> Ledger
         Reg --> Ledger
+        Gov["Phase 4 Trust, Slashing & Governance (services/trust.py, slashing.py, governance.py)"] --> Ledger
+        O --> Gov
+        API --> Gov
         S --> DB[(SQLite WAL)]
+        Gov --> DB
         Ledger --> DB
-        M[Alembic 0001-0003] --> DB
+        M[Alembic 0001-0004] --> DB
     end
     A --> B
     R --> B
@@ -42,12 +46,12 @@ flowchart LR
 | Layer | Modules | Responsibility |
 | --- | --- | --- |
 | HTTP & Boundary | `backend/app.py`, `boundary.py`, `dependencies.py`, `api/` | App factory with clock injection, 128 KiB strict JSON guard, request IDs, OpenAPI |
-| Schemas | `backend/schemas/` | Strict Pydantic v2 wire types (`Signed[T]`, `TaskSpec`, `ClaimSet`, `VerdictSet`, `RiskMemo`, `TaskReceiptPayload`) |
-| Pure Core | `backend/core/` | Canonical JSON & SHA-256, Ed25519 crypto, auth/leases, liveness, eligibility, basis-point ranking, UTF-8 span offsets, deterministic policies, DAG rules, ledger verification |
+| Schemas | `backend/schemas/` | Strict Pydantic v2 wire types (`Signed[T]`, `TaskSpec`, `ClaimSet`, `VerdictSet`, `RiskMemo`, `TaskReceiptPayload`, `SignedOperator[T]`) |
+| Pure Core | `backend/core/` | Canonical JSON & SHA-256, Ed25519 crypto, auth/leases, liveness, eligibility, basis-point ranking, UTF-8 span offsets, deterministic policies, DAG rules, EigenTrust-lite graph propagation (`trust_graph.py`), ledger verification |
 | Adapters | `backend/adapters/` | Pluggable `DeterministicAdapter` and fail-closed local `OllamaAdapter` (`llama3.2` / `nomic-embed-text`) |
-| Services | `backend/services/` | Transactional workflows: enrollment/registration, revocation, heartbeat/registry, task lifecycle, bidding, discovery evidence, atomic assignment, execution DAG & receipt minting |
-| Persistence | `backend/database/`, `migrations/` | SQLAlchemy 2.x models, `NullPool` SQLite WAL engine with `BEGIN IMMEDIATE`, Alembic `0001`–`0003` with immutability & append-only triggers |
-| CLI & Harness | `scripts/` | Local operator CLI (`bootstrap.py`), isolated Phase 1–3 demos, verification runner (`verify_phase1.py`) |
+| Services | `backend/services/` | Transactional workflows: enrollment/registration, revocation, heartbeat/registry, task lifecycle, bidding, discovery evidence, atomic assignment, execution DAG & receipt minting, trust propagation, slashing, kill-switch/freeze governance |
+| Persistence | `backend/database/`, `migrations/` | SQLAlchemy 2.x models, `NullPool` SQLite WAL engine with `BEGIN IMMEDIATE`, Alembic `0001`–`0004` with immutability & append-only triggers |
+| CLI & Harness | `scripts/` | Local operator CLI (`bootstrap.py` incl. `operator`), isolated Phase 1–4 demos, verification runner (`verify_phase1.py`) |
 
 ## Phase 1 identity and action flows
 
@@ -94,10 +98,22 @@ character-offset verification, deterministic risk policy checks, at most 1 bound
 contradiction retry, `INSUFFICIENT_EVIDENCE` refusal when no claims pass, and signed
 co-task receipts linked to `RECEIPT_MINTED` ledger events. See [Audit DAG](AUDIT_DAG.md).
 
-## Ledger flow and Phase 4 boundaries
+## Phase 4 trust, slashing, and governance
 
-Every state transition, discovery run, execution step, and receipt appends to the
-hash-chained `events` table inside the same SQLite transaction, starting from SHA-256
-of `aegismesh.ledger.v1.genesis`. Phase 3 leaves EigenTrust-lite propagation
-(`TrustPolicy`), stake slashing, operator network-freeze governance, and the Next.js
-control room to Phases 4 and 5.
+Verified co-task handoff receipts unlock peer review edges in
+[`backend/services/trust.py`](../backend/services/trust.py) and
+[`backend/core/trust_graph.py`](../backend/core/trust_graph.py), while unverified pairs
+(`UNVERIFIED_PAIR`) and same-owner clusters (`SELF_CLUSTER_PENALTY`) receive zero
+weight in deterministic EigenTrust-lite power iteration (`alpha = 0.85`,
+`max_iterations = 200`). Operator-signed (`aegismesh.operator.v1`) governance endpoints
+in [`backend/api/governance.py`](../backend/api/governance.py) enforce minor/major/critical
+slashing (`0 <= stake_locked <= stake_total`), `PROBATION`/`QUARANTINED`/`REVOKED`
+transitions, kill-switch revocation, `423` network freezes, and historical trace replay
+(`GET /api/v1/trace/{task_id}/replay`). See [Trust and governance](TRUST_GOVERNANCE.md).
+
+## Ledger flow and Phase 5–6 boundaries
+
+Every state transition, discovery run, execution step, receipt, trust recomputation,
+slash, and operator control appends to the hash-chained `events` table inside the same
+SQLite transaction, starting from SHA-256 of `aegismesh.ledger.v1.genesis`. Phases 1–4
+leave the Next.js control room and adversarial benchmark runner to Phases 5 and 6.

@@ -7,6 +7,7 @@ ACTIONS = {
     "submit_verdicts": "emit:verdicts",
     "submit_memo": "emit:memo",
     "submit_bid": "submit:bid",
+    "submit_review": "submit:review",
     "read_task": "read:task",
 }
 MARKET_ACTIONS = {
@@ -19,5 +20,6 @@ MARKET_ACTIONS = {
     "execute_task": "manage:task",
     "submit_bid": "submit:bid",
     "withdraw_bid": "submit:bid",
+    "submit_review": "submit:review",
 }
 GRANTABLE = frozenset(ACTIONS.values()) | frozenset(MARKET_ACTIONS.values())

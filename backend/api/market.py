@@ -17,6 +17,7 @@ from backend.dependencies import Config, Database
 from backend.exceptions import Problem
 from backend.schemas.market import Signed
 from backend.schemas.responses import Page
+from backend.services import governance
 from backend.services.authentication import signed_action
 from backend.services.tasks import expire
 
@@ -38,12 +39,17 @@ def market(request: Request, engine: Database, config: Config) -> Iterator[Marke
     with transaction(engine, write=True) as db:
         clock: Callable[[], int] = request.app.state.clock
         now = clock()
-        expire(db, now, config.offline_seconds)
-        try:
-            yield Market(db, config, now)
-        except Problem as exc:
-            # A failed signed action has already rolled back its savepoint.
-            failure = exc
+        frozen = governance.is_frozen(db)
+        if frozen and request.method != "GET":
+            failure = Problem(423, "network_frozen", "Network is frozen by operator governance")
+        else:
+            if not frozen:
+                expire(db, now, config.offline_seconds)
+            try:
+                yield Market(db, config, now)
+            except Problem as exc:
+                # A failed signed action has already rolled back its savepoint.
+                failure = exc
     if failure:
         raise failure
 

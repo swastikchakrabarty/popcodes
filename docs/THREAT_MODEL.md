@@ -1,9 +1,9 @@
-# Threat model (Phase 1 and Phase 2)
+# Threat model (Phases 1–4)
 
 Protects owner-to-key binding, scope grants, replay protection, server-owned
 reputation/stake/availability state, task specification immutability, deterministic
-discovery/ranking integrity, and atomic reservation accounting against malicious or
-racy local clients.
+discovery/ranking integrity, atomic reservation accounting, receipt-backed trust
+propagation, and operator governance controls against malicious or racy local clients.
 
 | Threat | Control implemented | Residual exposure |
 | --- | --- | --- |
@@ -21,12 +21,18 @@ racy local clients.
 | Prompt injection or fabricated quotes in model output | Untrusted contract wrapped in delimiters; `offsets.py` + `policy.py` run deterministically server-side; `OllamaAdapter` fails closed on timeout/bad JSON/span mismatch | Subtle semantic misinterpretation of non-rule clauses in LLM mode |
 | Unverified claims entering final memorandum | `dag.synthesize_memo()` filters strictly to `PASS` + `offset_verified` claims; emits `INSUFFICIENT_EVIDENCE` when empty; rejects tampered memos (`409 unverified_claim_in_memo`) | None |
 | Forged or mismatched co-task handoff receipts | `TaskReceiptPayload` binds receipt ID, task, distinct agents, artifact/verdict hashes, and `RECEIPT_MINTED` sequence; verified on read (`409 forged_receipt`) | Host filesystem compromise (mitigated via external ledger head checkpoints) |
+| Sybil review spam or same-owner collusion rings | Reviews without verified co-task receipts are forced to `0.0` weight (`UNVERIFIED_PAIR`); same-owner pairs incur `SELF_CLUSTER_PENALTY` (`same_owner_trust_penalty_bp`) | Independent human operators colluding on real co-tasked work without detectable defects |
+| Compromised agent abusing governance kill/freeze/slash endpoints | Governance mutations require dedicated `aegismesh.operator.v1` envelopes signed by keys enrolled in `operator_principals` with monotonic operator nonces | Local host operator key compromise |
+| Collateral underflow or double-spending during slashing | `services/slashing.py` auto-releases excess locked collateral before decrementing `stake_total`, enforcing `0 <= stake_locked <= stake_total` at both service and SQLite CHECK levels | None |
+| Ongoing Byzantine activity during active security incident | `POST /api/v1/governance/freeze-network` blocks all write paths (`423 network_frozen`) while preserving read access to `/health`, `/api/v1/ledger/verify`, and `/api/v1/trace/{task_id}/replay` | Manual operator unfreeze required to resume |
 | Sensitive payload leakage in ledger/errors | Sanitized static `Problem` responses; ledger stores hashes, IDs, and rejection codes only | Public read endpoints expose opaque IDs, bids, and timing on loopback |
 
 ## Operational response
 
-1. Pause client traffic or revoke compromised keys via `scripts/bootstrap.py revoke --key`.
-2. Inspect `GET /api/v1/ledger/verify`, `GET /api/v1/discovery/{discovery_id}`, and
-   `GET /api/v1/tasks/{task_id}/assignment` for replay or contract mismatches.
+1. Freeze write traffic immediately via signed `POST /api/v1/governance/freeze-network`,
+   quarantine/kill compromised keys via `POST /api/v1/governance/kill/{agent_id}` or
+   `scripts/bootstrap.py revoke --key`.
+2. Inspect `GET /api/v1/ledger/verify`, `GET /api/v1/trace/{task_id}/replay`,
+   `GET /api/v1/discovery/{discovery_id}`, and `GET /api/v1/tasks/{task_id}/assignment`.
 3. Reconcile active `stake_reservations` and `capacity_reservations` before taking
    database backups or applying schema downgrades.
