@@ -217,23 +217,25 @@ export function RegistryAndCapabilities({
       <HardwareBayPanel
         title="Agent Directory & Trust Profiles"
         subtitle="Filter registered agents by availability, capabilities, minimum trust score, and collateral deposit"
-        icon={<Shield className="h-4 w-4 text-[#DFC38F]" />}
+        icon={<Shield className="h-4 w-4 text-[#C7A978]" />}
         headerAction={
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-2.5 text-xs">
             <button
               type="button"
               disabled={offset === 0 || loading}
               onClick={() => setOffset(Math.max(0, offset - limit))}
-              className="rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 text-[#EEF2F6] hover:border-[#DFC38F] disabled:opacity-40"
+              className="rounded-md border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1 text-[#F1EEE8] hover:border-[#C7A978]/50 disabled:opacity-40"
             >
               Prev
             </button>
-            <span className="font-mono tabular-nums text-[#A1ABBC]">Page {Math.floor(offset / limit) + 1}</span>
+            <span className="font-mono tabular-nums text-[#B9B7B0]">
+              Page {Math.floor(offset / limit) + 1}
+            </span>
             <button
               type="button"
               disabled={!hasMore || loading}
               onClick={() => setOffset(offset + limit)}
-              className="rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 text-[#EEF2F6] hover:border-[#DFC38F] disabled:opacity-40"
+              className="rounded-md border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1 text-[#F1EEE8] hover:border-[#C7A978]/50 disabled:opacity-40"
             >
               Next
             </button>
@@ -248,7 +250,7 @@ export function RegistryAndCapabilities({
               setOffset(0);
               setStatusFilter(e.target.value as Lifecycle | "");
             }}
-            className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#EEF2F6]"
+            className="rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#F1EEE8]"
           >
             <option value="">All Statuses</option>
             <option value="ACTIVE">Active</option>
@@ -264,7 +266,7 @@ export function RegistryAndCapabilities({
               setOffset(0);
               setPresenceFilter(e.target.value as Presence | "");
             }}
-            className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#EEF2F6]"
+            className="rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#F1EEE8]"
           >
             <option value="">All Availability</option>
             <option value="ONLINE">Online</option>
@@ -274,7 +276,7 @@ export function RegistryAndCapabilities({
           </select>
 
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#A1ABBC]" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#B9B7B0]" />
             <input
               type="text"
               placeholder="Capability"
@@ -283,7 +285,7 @@ export function RegistryAndCapabilities({
                 setOffset(0);
                 setCapabilityFilter(e.target.value);
               }}
-              className="w-full rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] py-1.5 pl-8 pr-2 text-sm text-[#EEF2F6] placeholder:text-[#A1ABBC]"
+              className="w-full rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] py-1.5 pl-8 pr-2 text-sm text-[#F1EEE8] placeholder:text-[#B9B7B0]"
             />
           </div>
 
@@ -295,7 +297,7 @@ export function RegistryAndCapabilities({
               setOffset(0);
               setOwnerFilter(e.target.value);
             }}
-            className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#EEF2F6] placeholder:text-[#A1ABBC]"
+            className="rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#F1EEE8] placeholder:text-[#B9B7B0]"
           />
 
           <input
@@ -308,7 +310,7 @@ export function RegistryAndCapabilities({
               setOffset(0);
               setMinRep(e.target.value);
             }}
-            className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#EEF2F6] placeholder:text-[#A1ABBC]"
+            className="rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#F1EEE8] placeholder:text-[#B9B7B0]"
           />
 
           <input
@@ -320,7 +322,7 @@ export function RegistryAndCapabilities({
               setOffset(0);
               setMinStake(e.target.value);
             }}
-            className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#EEF2F6] placeholder:text-[#A1ABBC]"
+            className="rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#F1EEE8] placeholder:text-[#B9B7B0]"
           />
 
           <div className="flex gap-1.5">
@@ -328,7 +330,7 @@ export function RegistryAndCapabilities({
               aria-label="Sort agents by"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="w-full rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2 py-1.5 text-sm text-[#EEF2F6]"
+              className="w-full rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] px-2 py-1.5 text-sm text-[#F1EEE8]"
             >
               <option value="agent_id">Sort: Name</option>
               <option value="reputation">Sort: Trust</option>
@@ -339,7 +341,7 @@ export function RegistryAndCapabilities({
             <button
               type="button"
               onClick={() => setDirection((d) => (d === "asc" ? "desc" : "asc"))}
-              className="rounded-lg border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 font-mono text-xs text-[#DFC38F]"
+              className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 font-mono text-xs text-[#DFC38F]"
             >
               {direction.toUpperCase()}
             </button>
@@ -347,35 +349,35 @@ export function RegistryAndCapabilities({
         </div>
 
         {error && (
-          <p className="mt-3 rounded border border-[#EF4444]/45 bg-[#93000A]/30 px-3 py-2 text-xs text-[#FFB4AB]">
+          <p className="mt-3 rounded border border-[#F87171]/45 bg-[#93000A]/30 px-3 py-2 text-xs text-[#F87171]">
             {error}
           </p>
         )}
 
         {!connected ? (
-          <div className="aegis-well mt-4 p-6 text-center text-sm text-[#A1ABBC]">
+          <p className="py-6 text-center text-sm text-[#B9B7B0]">
             Standby — agent directory awaits live API uplink.
-          </div>
+          </p>
         ) : filteredListings.length === 0 ? (
-          <p className="aegis-well mt-4 p-6 text-center text-sm text-[#A1ABBC]">
+          <p className="py-6 text-center text-sm text-[#B9B7B0]">
             {loading ? "Loading agents..." : "No agents match your current filter."}
           </p>
         ) : (
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="aegis-well overflow-x-auto lg:col-span-2">
+          <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="overflow-x-auto lg:col-span-2">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-[#C7A978]/15 bg-[#14171C] text-xs font-medium text-[#A1ABBC]">
+                <thead className="border-b border-[#F1EEE8]/10 text-xs font-medium text-[#B9B7B0]">
                   <tr>
-                    <th className="px-3.5 py-2.5">Agent</th>
-                    <th className="px-3.5 py-2.5">Capabilities</th>
-                    <th className="px-3.5 py-2.5">Status / Presence</th>
-                    <th className="px-3.5 py-2.5 text-right">Trust</th>
-                    <th className="px-3.5 py-2.5 text-right">Deposit</th>
-                    <th className="px-3.5 py-2.5 text-right">Capacity</th>
-                    <th className="px-3.5 py-2.5 text-right">Action</th>
+                    <th className="py-2.5 pr-4">Agent</th>
+                    <th className="py-2.5 pr-4">Capabilities</th>
+                    <th className="py-2.5 pr-4">Status / Presence</th>
+                    <th className="py-2.5 pr-4 text-right">Trust</th>
+                    <th className="py-2.5 pr-4 text-right">Deposit</th>
+                    <th className="py-2.5 pr-4 text-right">Capacity</th>
+                    <th className="py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF2F6]/8">
+                <tbody className="divide-y divide-[#F1EEE8]/7">
                   {filteredListings.map((agent) => {
                     const selected = agent.agent_id === selectedAgentId;
                     return (
@@ -383,48 +385,37 @@ export function RegistryAndCapabilities({
                         key={agent.agent_id}
                         onClick={() => setSelectedAgentId(agent.agent_id)}
                         className={`cursor-pointer ${
-                          selected ? "bg-[#C7A978]/14" : "hover:bg-[#191C22]"
+                          selected ? "bg-[#C7A978]/12" : "hover:bg-white/[0.025]"
                         }`}
                       >
-                        <td className="px-3.5 py-2.5">
-                          <div className="font-mono text-xs font-semibold text-[#EEF2F6]">
+                        <td className="py-2.5 pr-4">
+                          <div className="font-mono text-xs font-semibold text-[#F1EEE8]">
                             {agent.agent_id}
                           </div>
-                          <div className="text-xs text-[#A1ABBC]">{agent.owner_id}</div>
+                          <div className="text-xs text-[#B9B7B0]">{agent.owner_id}</div>
                         </td>
-                        <td className="px-3.5 py-2.5">
-                          <div className="flex flex-wrap gap-1">
-                            {agent.capabilities.slice(0, 2).map((cap) => (
-                              <span
-                                key={cap}
-                                className="rounded bg-[#14171C] px-1.5 py-0.5 font-mono text-xs text-[#A1ABBC]"
-                              >
-                                {cap}
-                              </span>
-                            ))}
-                            {agent.capabilities.length > 2 && (
-                              <span className="font-mono text-xs text-[#A1ABBC]">
-                                +{agent.capabilities.length - 2}
-                              </span>
-                            )}
-                          </div>
+                        <td className="py-2.5 pr-4 font-mono text-xs text-[#B9B7B0]">
+                          {agent.capabilities.slice(0, 2).join(" · ")}
+                          {agent.capabilities.length > 2
+                            ? ` (+${agent.capabilities.length - 2})`
+                            : ""}
                         </td>
-                        <td className="px-3.5 py-2.5">
+                        <td className="py-2.5 pr-4">
                           <div className="flex flex-col items-start gap-1">
                             <LifecycleBadge status={agent.status} />
                             <PresenceBadge availability={agent.availability} />
                           </div>
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums text-[#DFC38F]">
+                        <td className="py-2.5 pr-4 text-right font-mono text-xs tabular-nums text-[#DFC38F]">
                           {agent.reputation} bp
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums text-[#34D399]">
+                        <td className="py-2.5 pr-4 text-right font-mono text-xs tabular-nums text-[#34D399]">
                           {agent.available_stake}
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums text-[#EEF2F6]">
+                        <td className="py-2.5 pr-4 text-right font-mono text-xs tabular-nums text-[#F1EEE8]">
                           {agent.workload}/{agent.maximum_concurrency}
                         </td>
-                        <td className="px-3.5 py-2.5 text-right">
+                        <td className="py-2.5 text-right">
                           <button
                             type="button"
                             aria-label={`View details ${agent.agent_id}`}
@@ -432,7 +423,7 @@ export function RegistryAndCapabilities({
                               e.stopPropagation();
                               void openAgentDrawer(agent);
                             }}
-                            className="inline-flex items-center gap-1 rounded border border-[#C7A978]/40 bg-[#0B0D10] px-2.5 py-1 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#DFC38F] hover:text-[#F1EEE8]"
                           >
                             View details
                             <ExternalLink className="h-3 w-3" />
@@ -445,8 +436,9 @@ export function RegistryAndCapabilities({
               </table>
             </div>
 
-            <div className="aegis-well p-4">
-              <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-2.5">
+            {/* Clean Integrated Profile Summary (Hairline Divider, Zero Nested Boxes) */}
+            <div className="border-t border-[#F1EEE8]/10 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <div className="flex items-center justify-between border-b border-[#F1EEE8]/10 pb-2.5">
                 <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#DFC38F]">
                   <KeyRound className="h-3.5 w-3.5 text-[#C7A978]" />
                   Agent Profile
@@ -455,7 +447,7 @@ export function RegistryAndCapabilities({
                   <button
                     type="button"
                     onClick={() => void openAgentDrawer(selectedListing)}
-                    className="text-xs font-medium text-[#DFC38F] hover:underline"
+                    className="text-xs font-medium text-[#DFC38F] hover:text-[#F1EEE8]"
                   >
                     Open full drawer
                   </button>
@@ -463,69 +455,68 @@ export function RegistryAndCapabilities({
               </div>
 
               {detailLoading || !agentDetail ? (
-                <p className="mt-4 text-sm text-[#A1ABBC]">
+                <p className="mt-4 text-sm text-[#B9B7B0]">
                   {detailLoading ? "Loading agent profile..." : "Select an agent from the table."}
                 </p>
               ) : (
                 <div className="mt-3 space-y-3 text-sm">
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex justify-between">
-                      <span className="text-[#A1ABBC]">Display Name</span>
-                      <span className="font-medium text-[#EEF2F6]">{agentDetail.display_name}</span>
+                      <span className="text-[#B9B7B0]">Display Name</span>
+                      <span className="font-medium text-[#F1EEE8]">{agentDetail.display_name}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#A1ABBC]">Trust Standing</span>
+                      <span className="text-[#B9B7B0]">Trust Standing</span>
                       <span className="font-mono text-xs tabular-nums text-[#DFC38F]">
                         {Math.round(agentDetail.reputation * 10000)} / 10,000 bp
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[#A1ABBC]">Collateral (Locked / Total)</span>
+                      <span className="text-[#B9B7B0]">Collateral (Locked / Total)</span>
                       <span className="font-mono text-xs tabular-nums text-[#34D399]">
                         {agentDetail.stake_locked} / {agentDetail.stake_total}
                       </span>
                     </div>
                     {agentTrust && (
                       <div className="flex justify-between">
-                        <span className="text-[#A1ABBC]">Review Record</span>
-                        <span className="font-mono text-xs tabular-nums text-[#EEF2F6]">
+                        <span className="text-[#B9B7B0]">Review Record</span>
+                        <span className="font-mono text-xs tabular-nums text-[#F1EEE8]">
                           {agentTrust.verified_edge_count} verified · {agentTrust.defect_count} warnings
                         </span>
                       </div>
                     )}
                   </div>
 
-                  {/* Secondary Expandable Technical Diagnostics per Section 04B */}
-                  <details className="rounded-lg border border-[#C7A978]/20 bg-[#14171C] p-3">
+                  <details className="border-t border-[#F1EEE8]/10 pt-3">
                     <summary className="cursor-pointer text-xs font-medium text-[#DFC38F]">
                       Technical Identity, Key Epoch &amp; Leases ({agentLeases.length})
                     </summary>
                     <div className="mt-3 space-y-2.5 font-mono text-xs">
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#A1ABBC]">Ed25519 Key</span>
+                        <span className="text-[#B9B7B0]">Ed25519 Key</span>
                         <span className="text-[#DFC38F]">
                           {shortHash(agentDetail.public_key_ed25519)}
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#A1ABBC]">Key Epoch / Nonce</span>
-                        <span className="tabular-nums text-[#EEF2F6]">
+                        <span className="text-[#B9B7B0]">Key Epoch / Nonce</span>
+                        <span className="tabular-nums text-[#F1EEE8]">
                           epoch #{agentDetail.key_epoch} · nonce #{agentDetail.last_accepted_nonce}
                         </span>
                       </div>
 
                       <div>
-                        <p className="font-semibold text-[#A1ABBC]">Granted Scopes</p>
-                        <ul className="mt-1 space-y-1">
+                        <p className="font-semibold text-[#B9B7B0]">Granted Scopes</p>
+                        <ul className="mt-1 divide-y divide-[#F1EEE8]/8">
                           {agentLeases.map((lease) => {
                             const revoked = lease.revoked_at !== null;
                             return (
                               <li
                                 key={lease.lease_id}
-                                className="flex items-center justify-between rounded border border-[#EEF2F6]/10 bg-[#0B0D10] px-2 py-1"
+                                className="flex items-center justify-between py-1.5"
                               >
-                                <span className="text-[#EEF2F6]">{lease.allowed_scope}</span>
-                                <span className={revoked ? "text-[#EF4444]" : "text-[#34D399]"}>
+                                <span className="text-[#F1EEE8]">{lease.allowed_scope}</span>
+                                <span className={revoked ? "text-[#F87171]" : "text-[#34D399]"}>
                                   {revoked ? "REVOKED" : `epoch ${lease.key_epoch}`}
                                 </span>
                               </li>
@@ -535,15 +526,12 @@ export function RegistryAndCapabilities({
                       </div>
 
                       <div>
-                        <p className="font-semibold text-[#A1ABBC]">
+                        <p className="font-semibold text-[#B9B7B0]">
                           Capability Schemas ({agentCaps.length})
                         </p>
-                        <ul className="mt-1 space-y-1">
+                        <ul className="mt-1 divide-y divide-[#F1EEE8]/8">
                           {agentCaps.map((cap) => (
-                            <li
-                              key={cap.capability_id}
-                              className="rounded border border-[#EEF2F6]/10 bg-[#0B0D10] px-2 py-1 text-[#A1ABBC]"
-                            >
+                            <li key={cap.capability_id} className="py-1.5 text-[#B9B7B0]">
                               <div className="font-semibold text-[#C7A978]">
                                 {cap.capability_name}
                               </div>
@@ -570,50 +558,50 @@ export function RegistryAndCapabilities({
         icon={<Layers className="h-4 w-4 text-[#34D399]" />}
       >
         {!connected || catalogRows.length === 0 ? (
-          <p className="aegis-well p-5 text-center text-sm text-[#A1ABBC]">
+          <p className="py-5 text-center text-sm text-[#B9B7B0]">
             {connected
               ? "No declared capabilities indexed."
               : "Standby — waiting for capability schema catalog."}
           </p>
         ) : (
-          <div className="aegis-well overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#C7A978]/15 bg-[#14171C] text-xs font-medium text-[#A1ABBC]">
+              <thead className="border-b border-[#F1EEE8]/10 text-xs font-medium text-[#B9B7B0]">
                 <tr>
-                  <th className="px-3.5 py-2.5">Agent</th>
-                  <th className="px-3.5 py-2.5">Capability</th>
-                  <th className="px-3.5 py-2.5">Schema Digests (In / Out)</th>
-                  <th className="px-3.5 py-2.5">Access Lease</th>
-                  <th className="px-3.5 py-2.5">Expires At</th>
+                  <th className="py-2.5 pr-4">Agent</th>
+                  <th className="py-2.5 pr-4">Capability</th>
+                  <th className="py-2.5 pr-4">Schema Digests (In / Out)</th>
+                  <th className="py-2.5 pr-4">Access Lease</th>
+                  <th className="py-2.5">Expires At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F6]/8 font-mono text-xs">
+              <tbody className="divide-y divide-[#F1EEE8]/7 font-mono text-xs">
                 {catalogRows.flatMap(({ agent, capabilities, leases }) =>
                   capabilities.map((cap) => {
                     const lease = leases.find((l) => l.allowed_scope === cap.capability_name);
                     const isRevoked = lease?.revoked_at !== null && lease !== undefined;
                     const isExpired = lease ? lease.expires_at < nowEpochMs : false;
                     return (
-                      <tr key={cap.capability_id} className="text-[#EEF2F6] hover:bg-[#191C22]">
-                        <td className="px-3.5 py-2 font-semibold text-[#DFC38F]">
+                      <tr key={cap.capability_id} className="text-[#F1EEE8] hover:bg-white/[0.025]">
+                        <td className="py-2.5 pr-4 font-semibold text-[#DFC38F]">
                           {agent.agent_id}
                         </td>
-                        <td className="px-3.5 py-2">{cap.capability_name}</td>
-                        <td className="px-3.5 py-2 text-[#A1ABBC]">
+                        <td className="py-2.5 pr-4">{cap.capability_name}</td>
+                        <td className="py-2.5 pr-4 text-[#B9B7B0]">
                           {shortHash(cap.input_schema_hash)} / {shortHash(cap.output_schema_hash)}
                         </td>
-                        <td className="px-3.5 py-2">
+                        <td className="py-2.5 pr-4">
                           {!lease ? (
-                            <span className="text-[#A1ABBC]">UNLEASED</span>
+                            <span className="text-[#B9B7B0]">UNLEASED</span>
                           ) : isRevoked ? (
-                            <span className="text-[#EF4444]">REVOKED</span>
+                            <span className="text-[#F87171]">REVOKED</span>
                           ) : isExpired ? (
-                            <span className="text-[#F59E0B]">EXPIRED</span>
+                            <span className="text-[#DCA85A]">EXPIRED</span>
                           ) : (
                             <span className="text-[#34D399]">VALID</span>
                           )}
                         </td>
-                        <td className="px-3.5 py-2 tabular-nums text-[#A1ABBC]">
+                        <td className="py-2.5 tabular-nums text-[#B9B7B0]">
                           {lease ? formatMs(lease.expires_at) : "—"}
                         </td>
                       </tr>

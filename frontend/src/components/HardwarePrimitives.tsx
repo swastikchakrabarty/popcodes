@@ -6,30 +6,30 @@ export function ChassisCorners() {
   const bracketCls = "pointer-events-none absolute z-20 h-5 w-5";
   return (
     <>
-      {/* Top-Left Machined L-Bracket + Recessed Pin */}
       <svg aria-hidden="true" viewBox="0 0 24 24" className={`${bracketCls} left-0 top-0`}>
-        <path d="M2 22V4a2 2 0 0 1 2-2h18" stroke="#DFC38F" strokeWidth="2.5" fill="none" />
-        <circle cx="6.5" cy="6.5" r="1.7" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
+        <path d="M2 22V4a2 2 0 0 1 2-2h18" stroke="#DFC38F" strokeWidth="2.4" fill="none" />
+        <circle cx="6.5" cy="6.5" r="1.6" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
       </svg>
-      {/* Top-Right Machined L-Bracket + Recessed Pin */}
       <svg aria-hidden="true" viewBox="0 0 24 24" className={`${bracketCls} right-0 top-0`}>
-        <path d="M2 2h18a2 2 0 0 1 2 2v18" stroke="#DFC38F" strokeWidth="2.5" fill="none" />
-        <circle cx="17.5" cy="6.5" r="1.7" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
+        <path d="M2 2h18a2 2 0 0 1 2 2v18" stroke="#DFC38F" strokeWidth="2.4" fill="none" />
+        <circle cx="17.5" cy="6.5" r="1.6" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
       </svg>
-      {/* Bottom-Left Machined L-Bracket + Recessed Pin */}
       <svg aria-hidden="true" viewBox="0 0 24 24" className={`${bracketCls} bottom-0 left-0`}>
-        <path d="M2 2v18a2 2 0 0 0 2 2h18" stroke="#DFC38F" strokeWidth="2.5" fill="none" />
-        <circle cx="6.5" cy="17.5" r="1.7" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
+        <path d="M2 2v18a2 2 0 0 0 2 2h18" stroke="#DFC38F" strokeWidth="2.4" fill="none" />
+        <circle cx="6.5" cy="17.5" r="1.6" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
       </svg>
-      {/* Bottom-Right Machined L-Bracket + Recessed Pin */}
       <svg aria-hidden="true" viewBox="0 0 24 24" className={`${bracketCls} bottom-0 right-0`}>
-        <path d="M2 22h18a2 2 0 0 0 2-2V2" stroke="#DFC38F" strokeWidth="2.5" fill="none" />
-        <circle cx="17.5" cy="17.5" r="1.7" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
+        <path d="M2 22h18a2 2 0 0 0 2-2V2" stroke="#DFC38F" strokeWidth="2.4" fill="none" />
+        <circle cx="17.5" cy="17.5" r="1.6" fill="#7A623F" stroke="#0B0D10" strokeWidth="0.7" />
       </svg>
     </>
   );
 }
 
+/**
+ * Single substantial surface panel for logical workspace sections.
+ * Content sits directly inside with whitespace and hairline dividers instead of nested cards.
+ */
 export function HardwareBayPanel({
   title,
   subtitle,
@@ -37,7 +37,7 @@ export function HardwareBayPanel({
   headerAction,
   children,
   className = "",
-  wellClassName = "",
+  bodyClassName = "",
   testId,
 }: {
   title: string;
@@ -46,90 +46,99 @@ export function HardwareBayPanel({
   headerAction?: ReactNode;
   children: ReactNode;
   className?: string;
-  wellClassName?: string;
+  bodyClassName?: string;
   testId?: string;
 }) {
   return (
     <section
       data-testid={testId}
-      className={`aegis-bay flex flex-col overflow-hidden p-4 ${className}`}
+      className={`aegis-bay flex flex-col overflow-hidden p-5 ${className}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C7A978]/18 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1EEE8]/8 pb-3.5">
         <div className="min-w-0">
-          <h2 className="font-display flex items-center gap-2 text-base font-semibold tracking-tight text-[#EEF2F6]">
+          <h2 className="font-display flex items-center gap-2 text-base font-semibold tracking-tight text-[#F1EEE8]">
             {icon}
             <span className="truncate">{title}</span>
           </h2>
-          {subtitle && <p className="mt-0.5 text-sm text-[#A1ABBC]">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-sm text-[#B9B7B0]">{subtitle}</p>}
         </div>
-        {headerAction && <div className="flex flex-wrap items-center gap-2">{headerAction}</div>}
+        {headerAction && <div className="flex flex-wrap items-center gap-2.5">{headerAction}</div>}
       </div>
 
-      <div className={`mt-3.5 ${wellClassName}`}>{children}</div>
+      <div className={`mt-4 ${bodyClassName}`}>{children}</div>
     </section>
   );
 }
 
-export function HardwareKpiPocket({
-  label,
-  value,
-  hint,
-  icon,
-  tone = "neutral",
-}: {
+export interface KpiMetricSlot {
   label: string;
   value: string;
   hint: string;
   icon?: ReactNode;
   tone?: "healthy" | "warning" | "danger" | "gold" | "neutral";
+}
+
+/**
+ * Unified recessed instrument strip replacing separate box-inside-box KPI cards.
+ * Uses hairline vertical dividers inside one physical obsidian console cutout.
+ */
+export function HardwareKpiStrip({
+  items,
+  className = "",
+}: {
+  items: KpiMetricSlot[];
+  className?: string;
 }) {
-  const toneBar =
-    tone === "healthy"
-      ? "bg-[#34D399]"
-      : tone === "warning"
-        ? "bg-[#F59E0B]"
-        : tone === "danger"
-          ? "bg-[#EF4444]"
-          : tone === "gold"
-            ? "bg-[#DFC38F]"
-            : "bg-[#C7A978]";
-
-  const valueColor =
-    tone === "healthy"
-      ? "text-[#34D399]"
-      : tone === "warning"
-        ? "text-[#F59E0B]"
-        : tone === "danger"
-          ? "text-[#FFB4AB]"
-          : tone === "gold"
-            ? "text-[#DFC38F]"
-            : "text-[#EEF2F6]";
-
   return (
-    <div className="aegis-bay flex flex-col justify-between p-3.5">
-      <div className="aegis-well flex flex-1 flex-col justify-between p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className={`h-1.5 w-6 rounded-full ${toneBar}`} />
-            <span className="text-xs font-medium text-[#A1ABBC]">{label}</span>
+    <div
+      className={`aegis-recessed-strip grid grid-cols-1 divide-y divide-[#F1EEE8]/8 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4 ${className}`}
+    >
+      {items.map((item) => {
+        const tone = item.tone ?? "neutral";
+        const barCls =
+          tone === "healthy"
+            ? "bg-[#34D399]"
+            : tone === "warning"
+              ? "bg-[#DCA85A]"
+              : tone === "danger"
+                ? "bg-[#F87171]"
+                : tone === "gold"
+                  ? "bg-[#DFC38F]"
+                  : "bg-[#C7A978]";
+        const valCls =
+          tone === "healthy"
+            ? "text-[#34D399]"
+            : tone === "warning"
+              ? "text-[#DCA85A]"
+              : tone === "danger"
+                ? "text-[#F87171]"
+                : tone === "gold"
+                  ? "text-[#DFC38F]"
+                  : "text-[#F1EEE8]";
+
+        return (
+          <div key={item.label} className="flex flex-col justify-between px-5 py-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={`h-1.5 w-4 rounded-full ${barCls}`} />
+                <span className="text-xs font-medium text-[#B9B7B0]">{item.label}</span>
+              </div>
+              {item.icon}
+            </div>
+            <p className={`mt-2 text-xl font-semibold tracking-tight tabular-nums ${valCls}`}>
+              {item.value}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[#B9B7B0]">{item.hint}</p>
           </div>
-          {icon}
-        </div>
-        <p className={`mt-2.5 text-xl font-semibold tracking-tight tabular-nums ${valueColor}`}>
-          {value}
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-[#A1ABBC]">{hint}</p>
-      </div>
-      {/* Stepped machined bronze sill mirroring Blender KPI_Bay_Lower_Sill */}
-      <div className="mx-1 mt-1.5 h-1 rounded-b bg-gradient-to-r from-[#59472C] via-[#9B7D4F] to-[#59472C] opacity-75" />
+        );
+      })}
     </div>
   );
 }
 
 /**
- * DimensionalChartStage translates the Blender 05_ChartBay_3D stepped chassis geometry
- * (cantilevered wing rails, Y graduation ticks, overhead smoked-glass visor, and 3-tier
- * stepped bronze/graphite plinths emerging outward) around live data-driven Recharts.
+ * Unified raised-from-recess dimensional chart housing derived from Blender 05_ChartBay_3D.
+ * Zero nested card box around header; clean protruding Y ticks & 3-tier lower plinth.
  */
 export function DimensionalChartStage({
   title,
@@ -149,28 +158,26 @@ export function DimensionalChartStage({
   children: ReactNode;
 }) {
   return (
-    <div className="aegis-chart-stage flex flex-col justify-between overflow-hidden p-3.5">
-      {/* Overhead Cantilevered Smoked-Glass & Gold Datum Visor */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#C7A978]/35 bg-gradient-to-b from-[#1F2229]/95 to-[#121419]/95 px-4 py-2.5 shadow-[0_6px_14px_rgba(0,0,0,0.6)]">
+    <div className="aegis-chart-stage flex flex-col justify-between overflow-hidden p-5">
+      {/* Integrated Top Datum Header (No boxed sub-card!) */}
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#F1EEE8]/8 pb-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="font-display text-sm font-semibold text-[#EEF2F6]">{title}</h3>
+            <h3 className="font-display text-base font-semibold text-[#F1EEE8]">{title}</h3>
             {unitLabel && (
-              <span className="rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2 py-0.5 font-mono text-xs text-[#DFC38F]">
-                {unitLabel}
-              </span>
+              <span className="font-mono text-xs text-[#C7A978]">· {unitLabel}</span>
             )}
           </div>
-          {subtitle && <p className="mt-0.5 text-xs text-[#A1ABBC]">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-sm text-[#B9B7B0]">{subtitle}</p>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           {legend && legend.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[#EEF2F6]">
+            <div className="flex flex-wrap items-center gap-3.5 text-xs text-[#F1EEE8]">
               {legend.map((item) => (
                 <span key={item.label} className="inline-flex items-center gap-1.5">
                   <span
-                    className="h-2.5 w-2.5 rounded-xs border border-black/40"
+                    className="h-2.5 w-2.5 rounded-[2px]"
                     style={{ backgroundColor: item.color }}
                   />
                   {item.label}
@@ -182,47 +189,34 @@ export function DimensionalChartStage({
         </div>
       </div>
 
-      {/* Physical Gantry Interior: Protruding Y-Axis Tick Spine + Real Data Bay */}
-      <div className="relative mt-3 flex min-w-0 flex-1 items-stretch gap-2.5 px-1">
-        {/* Cantilevered Left Champagne Y-Axis Gantry with 6 precision graduation ticks */}
+      {/* Sculpted Gantry Interior: Left Graduated Tick Rail + Live Data Plot */}
+      <div className="mt-4 flex min-w-0 flex-1 items-stretch gap-3">
         <div
           aria-hidden="true"
-          className="hidden w-3 shrink-0 flex-col justify-between rounded-sm border-r border-[#DFC38F]/55 bg-gradient-to-r from-[#5E4A2F]/50 via-[#C7A978]/30 to-[#DFC38F]/50 py-3 sm:flex"
+          className="hidden w-2 shrink-0 flex-col justify-between border-r border-[#C7A978]/45 py-4 sm:flex"
         >
-          {[0, 1, 2, 3, 4, 5].map((tick) => (
-            <span
-              key={tick}
-              className="ml-auto h-[2px] w-2 bg-[#DFC38F] shadow-[0_0_4px_rgba(223,195,143,0.4)]"
-            />
+          {[0, 1, 2, 3, 4].map((tick) => (
+            <span key={tick} className="ml-auto h-[1.5px] w-2 bg-[#C7A978]/80" />
           ))}
         </div>
 
         <div className="min-w-0 flex-1">
           {emptyMessage ? (
-            <div className="flex h-[240px] items-center justify-center rounded border border-dashed border-[#C7A978]/20 bg-[#0B0D10]/70 px-4 text-center text-sm text-[#A1ABBC]">
+            <div className="flex h-[240px] items-center justify-center text-center text-sm text-[#B9B7B0]">
               {emptyMessage}
             </div>
           ) : (
             <div className="h-[244px] w-full min-w-[240px]">{children}</div>
           )}
         </div>
-
-        {/* Right Sculpted Cantilever Wing Flange */}
-        <div
-          aria-hidden="true"
-          className="hidden w-1.5 shrink-0 rounded-sm bg-gradient-to-b from-[#DFC38F]/55 via-[#8E7246]/45 to-[#DFC38F]/55 sm:block"
-        />
       </div>
 
-      {/* 3-Tier Sculpted Stepped Lower Terrace Plinth & Cantilevered X-Axis Caliper Rail */}
-      <div aria-hidden="true" className="mt-2 space-y-1">
-        <div className="mx-3 h-1.5 rounded-t border-t border-[#C7A978]/40 bg-gradient-to-r from-[#1A1D22] via-[#2A231A] to-[#1A1D22]" />
-        <div className="mx-1.5 flex h-2 items-center justify-around rounded border-y border-[#DFC38F]/50 bg-gradient-to-r from-[#6D5635] via-[#C7A978] to-[#6D5635] shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
-          {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
-            <span
-              key={idx}
-              className="h-2.5 w-3 rounded-[2px] border border-[#F3DBB0]/70 bg-gradient-to-b from-[#DFC38F] to-[#8C7046]"
-            />
+      {/* Protruding Stepped Bronze & Gold Datum Plinth (Blender 05_ChartBay_3D Silhouette) */}
+      <div aria-hidden="true" className="mt-3 space-y-1">
+        <div className="mx-2 h-1 bg-gradient-to-r from-transparent via-[#7A623F]/45 to-transparent" />
+        <div className="flex h-1.5 items-center justify-around rounded-sm bg-gradient-to-r from-[#5E4A2F] via-[#C7A978] to-[#5E4A2F] shadow-[0_6px_14px_rgba(0,0,0,0.85)]">
+          {[0, 1, 2, 3, 4, 5].map((idx) => (
+            <span key={idx} className="h-2 w-2.5 rounded-[1px] bg-[#DFC38F]/85" />
           ))}
         </div>
       </div>
@@ -316,4 +310,3 @@ export function describeEventType(eventType: string): string {
   };
   return map[eventType] ?? eventType.replaceAll("_", " ").toLowerCase();
 }
-

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  FilePlus2,
   FileText,
   Lock,
   Send,
@@ -326,14 +325,14 @@ export function ExecutionDagAndContracts({
 
   return (
     <div className="space-y-5">
-      {/* Task Toolbar + Audit Overview (Live Execution DAG Canvas Removed cleanly) */}
+      {/* Main Unified Audit Report + Source Evidence Surface */}
       <HardwareBayPanel
         title="Contract Audit Reports & Source Evidence"
         subtitle="Select a contract task to inspect risk findings, exact quoted evidence, and signed agent handoffs"
-        icon={<FileText className="h-4 w-4 text-[#DFC38F]" />}
+        icon={<FileText className="h-4 w-4 text-[#C7A978]" />}
         headerAction={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label htmlFor="audit-task-select" className="text-xs font-medium text-[#A1ABBC]">
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="audit-task-select" className="text-xs font-medium text-[#B9B7B0]">
               Select Audit Task
             </label>
             <select
@@ -341,7 +340,7 @@ export function ExecutionDagAndContracts({
               aria-label="Select executed task"
               value={selectedTaskId}
               onChange={(e) => setSelectedTaskId(e.target.value)}
-              className="rounded-lg border border-[#C7A978]/40 bg-[#0B0D10] px-3 py-1.5 font-mono text-xs text-[#EEF2F6]"
+              className="rounded-lg border border-[#F1EEE8]/14 bg-[#0B0D10] px-3 py-1.5 font-mono text-xs text-[#F1EEE8]"
             >
               {tasks.length === 0 ? (
                 <option value="">No tasks available</option>
@@ -356,57 +355,41 @@ export function ExecutionDagAndContracts({
             {activeExecution && <MemoStatusBadge status={activeExecution.memo_status} />}
             {activeExecution && (
               <span
-                className={`inline-flex items-center gap-1 rounded border px-2.5 py-0.5 text-xs font-medium ${
-                  hasSignedHandoffs
-                    ? "border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]"
-                    : "border-[#C7A978]/40 bg-[#0B0D10] text-[#DFC38F]"
+                className={`inline-flex items-center gap-1 text-xs font-medium ${
+                  hasSignedHandoffs ? "text-[#34D399]" : "text-[#DFC38F]"
                 }`}
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {hasSignedHandoffs ? "Verified Handoffs" : "Deterministic Audit"}
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setComposerOpen(true);
-                const el = document.getElementById("contract-submission-console");
-                if (el && typeof el.scrollIntoView === "function") {
-                  el.scrollIntoView({ behavior: "smooth" });
-                }
-              }}
-              className="aegis-gold-pad inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-            >
-              <FilePlus2 className="h-3.5 w-3.5" />
-              New Contract Audit
-            </button>
           </div>
         }
       >
         {!connected ? (
-          <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+          <p className="py-6 text-center text-sm text-[#B9B7B0]">
             Standby — contract audit reports load once backend API connects.
           </p>
         ) : loadingExec ? (
-          <p className="p-4 text-sm text-[#A1ABBC]">Loading contract audit evidence...</p>
+          <p className="py-4 text-sm text-[#B9B7B0]">Loading contract audit evidence...</p>
         ) : !activeExecution ? (
-          <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+          <p className="py-6 text-center text-sm text-[#B9B7B0]">
             No completed or active contract audit run recorded yet for task{" "}
-            <span className="font-mono text-[#EEF2F6]">{selectedTaskId || "—"}</span>.
+            <span className="font-mono text-[#F1EEE8]">{selectedTaskId || "—"}</span>.
           </p>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {activeExecution.memo_status === "INSUFFICIENT_EVIDENCE" && (
               <div
                 role="alert"
-                className="flex items-start gap-3 rounded-lg border border-[#F59E0B]/60 bg-[#402D00]/45 p-4 text-[#FFDF9F]"
+                className="flex items-start gap-3 rounded-lg border border-[#DCA85A]/55 bg-[#402D00]/40 p-4 text-[#F1EEE8]"
               >
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#F59E0B]" />
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#DCA85A]" />
                 <div className="text-sm">
-                  <p className="font-bold tracking-wide text-[#F59E0B]">
+                  <p className="font-bold tracking-wide text-[#DCA85A]">
                     INSUFFICIENT_EVIDENCE Refusal Enforced
                   </p>
-                  <p className="mt-1 text-[#FFDF9F]/90">
+                  <p className="mt-1 text-[#F1EEE8]/90">
                     Zero candidate findings passed deterministic exact-quote and policy verification.
                     Synthesizer withheld unverified claims cleanly and omitted{" "}
                     <span className="font-mono font-semibold">
@@ -418,60 +401,61 @@ export function ExecutionDagAndContracts({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {/* Left Column: Audit Report + Ordered Agent Handoff History */}
-              <div className="space-y-4">
-                <div className="aegis-well p-4">
-                  <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-2.5">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-[#EEF2F6]">
-                      <FileText className="h-4 w-4 text-[#DFC38F]" />
+            {/* Side-by-Side Workspace (Single Unified Grid Separated by Hairline Divider) */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* Left: Audit Report & Ordered Agent Handoff History */}
+              <div className="space-y-6">
+                <div>
+                  <div className="flex items-center justify-between border-b border-[#F1EEE8]/10 pb-2.5">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-[#F1EEE8]">
+                      <FileText className="h-4 w-4 text-[#C7A978]" />
                       Audit Report &amp; Risk Summary
                     </h3>
                     <TaskStatusBadge status={activeExecution.status} />
                   </div>
 
                   {activeExecution.memo ? (
-                    <div className="mt-3 space-y-3 text-sm">
-                      <p className="rounded-lg border border-[#EEF2F6]/10 bg-[#14171C] p-3.5 text-[#EEF2F6]">
+                    <div className="mt-3 space-y-3.5 text-sm">
+                      <p className="leading-relaxed text-[#F1EEE8]">
                         {activeExecution.memo.summary}
                       </p>
 
                       {activeExecution.memo.policy_flags.length > 0 ? (
                         <div className="space-y-1.5">
-                          <p className="text-xs font-medium text-[#A1ABBC]">Identified Risk Flags</p>
-                          <div className="flex flex-wrap gap-1.5">
+                          <p className="text-xs font-medium text-[#B9B7B0]">Identified Risk Flags</p>
+                          <ul className="divide-y divide-[#F1EEE8]/7 border-t border-[#F1EEE8]/8">
                             {activeExecution.memo.policy_flags.map((flag) => (
-                              <span
+                              <li
                                 key={flag}
-                                title={describePolicyFlag(flag)}
-                                className="rounded border border-[#EF4444]/45 bg-[#93000A]/30 px-2.5 py-1 text-xs text-[#FFB4AB]"
+                                className="flex items-center justify-between gap-2 py-2 text-xs"
                               >
-                                {describePolicyFlag(flag)}
-                              </span>
+                                <span className="text-[#F87171]">{describePolicyFlag(flag)}</span>
+                                <span className="font-mono text-[#B9B7B0]">{flag}</span>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         </div>
                       ) : (
-                        <p className="text-xs text-[#A1ABBC]">No risk policy flags triggered.</p>
+                        <p className="text-xs text-[#B9B7B0]">No risk policy flags triggered.</p>
                       )}
 
-                      <div className="flex flex-wrap gap-4 border-t border-[#EEF2F6]/10 pt-2.5 font-mono text-xs tabular-nums text-[#A1ABBC]">
+                      <div className="flex flex-wrap gap-5 border-t border-[#F1EEE8]/8 pt-2.5 font-mono text-xs tabular-nums text-[#B9B7B0]">
                         <span>Verified findings: {activeExecution.memo.verified_claims.length}</span>
                         <span>Omitted: {activeExecution.memo.omitted_claim_ids.length}</span>
                         <span>Retries: {activeExecution.retry_count}</span>
                       </div>
                     </div>
                   ) : (
-                    <p className="mt-3 text-sm text-[#FFB4AB]">
+                    <p className="mt-3 text-sm text-[#F87171]">
                       Execution stopped cleanly: {activeExecution.failure_reason ?? "Unknown abort"}
                     </p>
                   )}
                 </div>
 
-                {/* Clean Accessible Ordered Agent Handoff History (Replaces Visual DAG Diagram) */}
-                <div className="aegis-well p-4">
-                  <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-2.5">
-                    <h3 className="text-sm font-semibold text-[#EEF2F6]">
+                {/* Ordered Agent Handoff History (Divider List — Zero Boxes Inside Boxes) */}
+                <div className="border-t border-[#F1EEE8]/10 pt-5">
+                  <div className="flex items-center justify-between pb-2.5">
+                    <h3 className="text-sm font-semibold text-[#F1EEE8]">
                       Agent Handoff History ({handoffSteps.length} steps)
                     </h3>
                     <span className="font-mono text-xs text-[#34D399]">
@@ -480,18 +464,15 @@ export function ExecutionDagAndContracts({
                     </span>
                   </div>
 
-                  <ol className="mt-3 space-y-2.5">
+                  <ol className="divide-y divide-[#F1EEE8]/7 border-t border-[#F1EEE8]/8">
                     {handoffSteps.map((step) => (
-                      <li
-                        key={step.stepNumber}
-                        className="rounded-lg border border-[#C7A978]/20 bg-[#14171C] p-3"
-                      >
+                      <li key={step.stepNumber} className="py-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[#C7A978]/50 bg-[#0B0D10] font-mono text-xs text-[#DFC38F]">
-                              {step.stepNumber}
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-mono text-xs font-semibold text-[#DFC38F]">
+                              0{step.stepNumber}
                             </span>
-                            <span className="text-sm font-semibold text-[#EEF2F6]">
+                            <span className="text-sm font-semibold text-[#F1EEE8]">
                               {step.label}
                             </span>
                           </div>
@@ -499,10 +480,12 @@ export function ExecutionDagAndContracts({
                             {step.actorFlow}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-xs text-[#A1ABBC]">{step.detail}</p>
+                        <p className="mt-1 text-xs leading-relaxed text-[#B9B7B0]">
+                          {step.detail}
+                        </p>
                         {step.receiptId && (
-                          <details className="mt-2 font-mono text-xs text-[#A1ABBC]">
-                            <summary className="cursor-pointer text-[#DFC38F]">
+                          <details className="mt-1.5 font-mono text-xs text-[#B9B7B0]">
+                            <summary className="cursor-pointer text-[#C7A978]">
                               Signed receipt #{step.ledgerSeq} · {shortHash(step.receiptId)}
                             </summary>
                             <p className="mt-1 break-all">receipt_id: {step.receiptId}</p>
@@ -515,41 +498,39 @@ export function ExecutionDagAndContracts({
                 </div>
               </div>
 
-              {/* Right Column: Verified Findings & Exact Source Evidence */}
-              <div className="aegis-well p-4">
-                <div className="border-b border-[#EEF2F6]/10 pb-2.5">
-                  <h3 className="text-sm font-semibold text-[#EEF2F6]">
+              {/* Right: Verified Findings & Exact Source Evidence (Hairline Separated) */}
+              <div className="border-t border-[#F1EEE8]/10 pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                <div className="border-b border-[#F1EEE8]/10 pb-2.5">
+                  <h3 className="text-sm font-semibold text-[#F1EEE8]">
                     Verified Findings &amp; Source Evidence ({claimSets.length} pass
                     {claimSets.length === 1 ? "" : "es"})
                   </h3>
-                  <p className="text-xs text-[#A1ABBC]">
-                    Click any finding to inspect exact contract byte offsets and cryptographic receipts
+                  <p className="text-xs text-[#B9B7B0]">
+                    Click any finding to inspect exact contract byte offsets and cryptographic
+                    receipts
                   </p>
                 </div>
 
-                <div className="mt-3 space-y-3">
+                <div className="mt-3 space-y-4">
                   {claimSets.map((cs, idx) => {
                     const vs = verdictSets[idx];
                     return (
-                      <div
-                        key={`${cs.attempt}-${cs.agent_id}`}
-                        className="rounded-lg border border-[#EEF2F6]/10 bg-[#14171C] p-3.5"
-                      >
-                        <div className="flex items-center justify-between font-mono text-xs">
+                      <div key={`${cs.attempt}-${cs.agent_id}`}>
+                        <div className="flex items-center justify-between pb-2 font-mono text-xs">
                           <span className="font-semibold text-[#DFC38F]">
                             Pass #{cs.attempt} · Extracted by {cs.agent_id}
                           </span>
-                          <span className="text-[#A1ABBC]">
+                          <span className="text-[#B9B7B0]">
                             doc {shortHash(cs.source_sha256)}
                           </span>
                         </div>
                         {vs?.missing_policy_flags && vs.missing_policy_flags.length > 0 && (
-                          <div className="mt-1.5 text-xs text-[#F59E0B]">
+                          <div className="mb-2 text-xs text-[#DCA85A]">
                             Omitted risk flags caught during verification:{" "}
                             {vs.missing_policy_flags.join(", ")}
                           </div>
                         )}
-                        <ul className="mt-2.5 space-y-2">
+                        <ul className="divide-y divide-[#F1EEE8]/8 border-t border-[#F1EEE8]/8">
                           {cs.claims.map((claim) => {
                             const verdict = vs?.verdicts.find((v) => v.claim_id === claim.claim_id);
                             return (
@@ -565,10 +546,10 @@ export function ExecutionDagAndContracts({
                                       executionId: activeExecution.execution_id,
                                     })
                                   }
-                                  className="w-full rounded-lg border border-[#C7A978]/20 bg-[#0B0D10] p-3 text-left transition hover:border-[#DFC38F]"
+                                  className="w-full px-1.5 py-3 text-left transition-colors hover:bg-white/[0.025]"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-xs font-semibold text-[#EEF2F6]">
+                                    <span className="text-xs font-semibold text-[#F1EEE8]">
                                       {claim.category} · {claim.claim_id}
                                     </span>
                                     {verdict && (
@@ -576,7 +557,7 @@ export function ExecutionDagAndContracts({
                                         className={`inline-flex items-center gap-1 font-mono text-xs font-semibold ${
                                           verdict.status === "PASS"
                                             ? "text-[#34D399]"
-                                            : "text-[#F59E0B]"
+                                            : "text-[#DCA85A]"
                                         }`}
                                       >
                                         {verdict.offset_verified && (
@@ -586,24 +567,17 @@ export function ExecutionDagAndContracts({
                                       </span>
                                     )}
                                   </div>
-                                  <blockquote className="mt-1.5 border-l-2 border-[#C7A978]/60 pl-2.5 text-sm text-[#EEF2F6]">
+                                  <blockquote className="mt-1.5 border-l-2 border-[#C7A978]/70 pl-3 text-sm leading-relaxed text-[#F1EEE8]">
                                     &ldquo;{claim.quote}&rdquo;
                                   </blockquote>
-                                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#A1ABBC]">
+                                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#B9B7B0]">
                                     <span>
                                       Exact match · chars [{claim.start_offset}..{claim.end_offset}]
                                     </span>
                                     {verdict && verdict.policy_flags.length > 0 && (
-                                      <div className="flex flex-wrap gap-1">
-                                        {verdict.policy_flags.map((f) => (
-                                          <span
-                                            key={f}
-                                            className="rounded bg-[#93000A]/30 px-1.5 py-0.5 text-[#FFB4AB]"
-                                          >
-                                            {f}
-                                          </span>
-                                        ))}
-                                      </div>
+                                      <span className="text-[#F87171]">
+                                        {verdict.policy_flags.join(" · ")}
+                                      </span>
                                     )}
                                   </div>
                                 </button>
@@ -622,21 +596,21 @@ export function ExecutionDagAndContracts({
       </HardwareBayPanel>
 
       {/* Expandable Client-Side Signed Contract Audit Submission Panel */}
-      <section id="contract-submission-console" className="aegis-bay p-4">
+      <section id="contract-submission-console" className="aegis-bay p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#EEF2F6]">
+            <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#F1EEE8]">
               <Send className="h-4 w-4 text-[#DFC38F]" />
               Submit or Execute Signed Contract Audit
             </h2>
-            <p className="text-xs text-[#A1ABBC]">
+            <p className="text-sm text-[#B9B7B0]">
               Authorized actions are cryptographically signed in browser memory before transmission.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             {frozen && (
-              <span className="inline-flex items-center gap-1 rounded border border-[#EF4444]/55 bg-[#93000A]/45 px-2.5 py-1 text-xs font-medium text-[#FFB4AB]">
-                <Lock className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#F87171]">
+                <Lock className="h-3.5 w-3.5" />
                 FREEZE ACTIVE (WRITES WILL RETURN 423)
               </span>
             )}
@@ -644,7 +618,7 @@ export function ExecutionDagAndContracts({
               type="button"
               aria-expanded={composerOpen}
               onClick={() => setComposerOpen((o) => !o)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7A978]/40 bg-[#0B0D10] px-3 py-1.5 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7A978]/35 bg-[#0B0D10] px-3 py-1.5 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
             >
               {composerOpen ? (
                 <>
@@ -664,14 +638,14 @@ export function ExecutionDagAndContracts({
         {composerOpen && (
           <form
             onSubmit={handleSignedSubmit}
-            className="mt-4 space-y-3 border-t border-[#C7A978]/20 pt-4 text-sm"
+            className="mt-4 space-y-3 border-t border-[#F1EEE8]/10 pt-4 text-sm"
           >
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
               <select
                 aria-label="Submission action mode"
                 value={composerMode}
                 onChange={(e) => setComposerMode(e.target.value as typeof composerMode)}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6]"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8]"
               >
                 <option value="create_task">Create Audit Task</option>
                 <option value="execute_task">Run Multi-Agent Audit</option>
@@ -681,14 +655,14 @@ export function ExecutionDagAndContracts({
                 placeholder="Requester Agent ID"
                 value={signerId}
                 onChange={(e) => setSignerId(e.target.value)}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6]"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8]"
               />
               <input
                 type="text"
                 placeholder="Task ID"
                 value={taskIdInput}
                 onChange={(e) => setTaskIdInput(e.target.value)}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6]"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8]"
               />
               <input
                 type="number"
@@ -696,7 +670,7 @@ export function ExecutionDagAndContracts({
                 placeholder="Key Epoch"
                 value={signerEpoch}
                 onChange={(e) => setSignerEpoch(Number.parseInt(e.target.value || "1", 10))}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6]"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8]"
               />
               <input
                 type="number"
@@ -704,13 +678,13 @@ export function ExecutionDagAndContracts({
                 placeholder="Nonce"
                 value={signerNonce}
                 onChange={(e) => setSignerNonce(Number.parseInt(e.target.value || "1", 10))}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6]"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8]"
               />
             </div>
 
             {composerMode === "execute_task" && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#C7A978]/20 bg-[#0B0D10] p-2.5 text-xs">
-                <label className="flex items-center gap-2 text-[#EEF2F6]">
+              <div className="flex flex-wrap items-center gap-3 py-1 text-xs">
+                <label className="flex items-center gap-2 text-[#F1EEE8]">
                   <input
                     type="checkbox"
                     checked={autonomousTeam}
@@ -726,14 +700,14 @@ export function ExecutionDagAndContracts({
                       value={verifierOverride}
                       onChange={(e) => setVerifierOverride(e.target.value)}
                       placeholder="Verifier ID"
-                      className="rounded border border-[#EEF2F6]/15 bg-[#17191C] px-2 py-1 font-mono text-xs text-[#EEF2F6]"
+                      className="rounded border border-[#F1EEE8]/15 bg-[#0B0D10] px-2 py-1 font-mono text-xs text-[#F1EEE8]"
                     />
                     <input
                       type="text"
                       value={synthesizerOverride}
                       onChange={(e) => setSynthesizerOverride(e.target.value)}
                       placeholder="Synthesizer ID"
-                      className="rounded border border-[#EEF2F6]/15 bg-[#17191C] px-2 py-1 font-mono text-xs text-[#EEF2F6]"
+                      className="rounded border border-[#F1EEE8]/15 bg-[#0B0D10] px-2 py-1 font-mono text-xs text-[#F1EEE8]"
                     />
                   </>
                 )}
@@ -746,13 +720,13 @@ export function ExecutionDagAndContracts({
                 placeholder="Agent Ed25519 Private Seed (32-byte base64 or 64-hex, memory only)"
                 value={signerKey}
                 onChange={(e) => setSignerKey(e.target.value)}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6] sm:col-span-2"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8] sm:col-span-2"
               />
               <select
                 aria-label="Task type"
                 value={taskType}
                 onChange={(e) => setTaskType(e.target.value as TaskType)}
-                className="rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#EEF2F6]"
+                className="rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 font-mono text-xs text-[#F1EEE8]"
               >
                 <option value="AUDIT_CONTRACT_CLAUSES">AUDIT_CONTRACT_CLAUSES</option>
                 <option value="EXTRACT_CLAIMS">EXTRACT_CLAIMS</option>
@@ -767,7 +741,7 @@ export function ExecutionDagAndContracts({
               placeholder="Contract audit title"
               value={titleInput}
               onChange={(e) => setTitleInput(e.target.value)}
-              className="w-full rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#EEF2F6]"
+              className="w-full rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-1.5 text-sm text-[#F1EEE8]"
             />
 
             <textarea
@@ -775,7 +749,7 @@ export function ExecutionDagAndContracts({
               placeholder="Paste contract clause language to analyze..."
               value={contractText}
               onChange={(e) => setContractText(e.target.value)}
-              className="w-full rounded-lg border border-[#C7A978]/25 bg-[#0B0D10] px-2.5 py-2 font-mono text-xs text-[#EEF2F6]"
+              className="w-full rounded-lg border border-[#F1EEE8]/12 bg-[#0B0D10] px-2.5 py-2 font-mono text-xs text-[#F1EEE8]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -790,7 +764,7 @@ export function ExecutionDagAndContracts({
                 <span
                   role="status"
                   className={`font-mono text-xs ${
-                    submitState.ok ? "text-[#34D399]" : "text-[#EF4444]"
+                    submitState.ok ? "text-[#34D399]" : "text-[#F87171]"
                   }`}
                 >
                   {submitState.text}

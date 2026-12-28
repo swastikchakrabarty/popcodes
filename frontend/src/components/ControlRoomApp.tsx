@@ -187,21 +187,21 @@ export function ControlRoomApp() {
 
   return (
     <div className="min-h-screen px-2 py-2 sm:px-4 sm:py-3 lg:px-6 lg:py-4">
-      {/* Precision-Machined Brushed Champagne-Gold Outer Hardware Chassis (AegisMesh_Console) */}
+      {/* Precision-Machined Brushed Champagne-Gold Outer Hardware Chassis */}
       <div className="aegis-hardware-shell mx-auto max-w-[1720px]">
         <ChassisCorners />
 
         <div className="aegis-hardware-core min-h-[calc(100vh-2rem)] overflow-hidden lg:flex">
-          {/* Recessed Left Hardware Navigation Rail */}
+          {/* Unified Brushed-Graphite Navigation Rail */}
           <aside
             aria-label="Primary Control Rail"
-            className={`shrink-0 border-b border-[#7A623F]/45 bg-gradient-to-b from-[#17191C] to-[#111317] lg:sticky lg:top-0 lg:flex lg:max-h-screen lg:flex-col lg:justify-between lg:border-b-0 lg:border-r-2 lg:border-r-[#7A623F]/45 ${
-              railCollapsed ? "lg:w-[78px]" : "lg:w-[258px]"
+            className={`shrink-0 border-b border-[#7A623F]/35 bg-[#121418] lg:sticky lg:top-0 lg:flex lg:max-h-screen lg:flex-col lg:justify-between lg:border-b-0 lg:border-r lg:border-r-[#7A623F]/35 ${
+              railCollapsed ? "lg:w-[76px]" : "lg:w-[252px]"
             }`}
           >
-            <div className="space-y-5 p-4">
-              {/* Brand Identity & Static Blender Crest Pocket */}
-              <div className="aegis-well flex items-center justify-between gap-2 p-2.5">
+            <div className="p-4">
+              {/* Clean Open Brand Lockup (No redundant nested box) */}
+              <div className="flex items-center justify-between gap-2 border-b border-[#F1EEE8]/8 pb-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <AegisCoreCanvas
                     frozen={Boolean(networkStatus?.frozen)}
@@ -210,7 +210,7 @@ export function ControlRoomApp() {
                   />
                   {!railCollapsed && (
                     <div className="min-w-0">
-                      <p className="font-display truncate text-base font-semibold tracking-tight text-[#EEF2F6]">
+                      <p className="font-display truncate text-base font-semibold tracking-tight text-[#F1EEE8]">
                         AegisMesh
                       </p>
                       <p className="truncate text-xs text-[#C7A978]">Contract Risk Console</p>
@@ -223,7 +223,7 @@ export function ControlRoomApp() {
                   aria-label={railCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
                   aria-expanded={!railCollapsed}
                   onClick={() => setRailCollapsed((c) => !c)}
-                  className="hidden shrink-0 rounded-lg border border-[#C7A978]/35 bg-[#17191C] p-1.5 text-[#A1ABBC] hover:border-[#DFC38F] hover:text-[#EEF2F6] lg:inline-flex"
+                  className="hidden shrink-0 rounded-md p-1.5 text-[#B9B7B0] hover:bg-white/[0.05] hover:text-[#F1EEE8] lg:inline-flex"
                 >
                   {railCollapsed ? (
                     <PanelLeftOpen className="h-4 w-4" />
@@ -233,11 +233,11 @@ export function ControlRoomApp() {
                 </button>
               </div>
 
-              {/* Six Tactile Navigation Cartridge Slots */}
+              {/* Naturally Grouped Nav Entries — Only Active Entry Prominently Framed */}
               <nav
                 aria-label="Control Room Views"
                 role="tablist"
-                className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1.5"
+                className="mt-4 flex flex-wrap gap-1 lg:flex-col lg:gap-1"
               >
                 {NAV_VIEWS.map((tab) => {
                   const selected = activeTab === tab.id;
@@ -250,10 +250,10 @@ export function ControlRoomApp() {
                       type="button"
                       title={tab.label}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`relative flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                      className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                         selected
-                          ? "border-[#DFC38F]/60 bg-gradient-to-r from-[#231D15] to-[#171511] text-[#F3DBB0] shadow-[inset_0_1px_0_rgba(243,219,176,0.18)]"
-                          : "border-[#C7A978]/12 bg-[#0B0D10]/70 text-[#A1ABBC] hover:border-[#C7A978]/35 hover:text-[#EEF2F6]"
+                          ? "border border-[#C7A978]/50 bg-gradient-to-r from-[#221C14] to-[#171511] text-[#F1EEE8] shadow-[inset_0_1px_0_rgba(223,195,143,0.18),0_4px_12px_-4px_rgba(0,0,0,0.65)]"
+                          : "border border-transparent text-[#B9B7B0] hover:bg-white/[0.03] hover:text-[#F1EEE8]"
                       }`}
                     >
                       {selected && (
@@ -264,7 +264,7 @@ export function ControlRoomApp() {
                       )}
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          selected ? "text-[#DFC38F]" : "text-[#A1ABBC]"
+                          selected ? "text-[#DFC38F]" : "text-[#B9B7B0]"
                         }`}
                       />
                       {!railCollapsed && <span className="truncate">{tab.label}</span>}
@@ -274,40 +274,48 @@ export function ControlRoomApp() {
               </nav>
             </div>
 
-            {/* Bottom Recessed Audit Ledger Bay */}
-            <div className="hidden border-t border-[#7A623F]/35 p-4 lg:block">
+            {/* Clean Integrated Footer Status (Zero extra box wrapper) */}
+            <div className="hidden border-t border-[#F1EEE8]/8 px-5 py-4 lg:block">
               {railCollapsed ? (
-                <div className="aegis-well flex flex-col items-center gap-1.5 py-2.5">
+                <div className="flex flex-col items-center gap-1.5">
                   <span
-                    title={connected ? "Audit Ledger Connected" : "Standby"}
+                    title={connected ? "Audit Ledger Verified" : "Standby"}
                     className={`h-2.5 w-2.5 rounded-full ${
                       networkStatus?.frozen
-                        ? "bg-[#EF4444]"
+                        ? "bg-[#F87171]"
                         : connected && verification?.valid
                           ? "bg-[#34D399]"
-                          : "bg-[#F59E0B]"
+                          : "bg-[#DCA85A]"
                     }`}
                   />
-                  <span className="font-mono text-xs text-[#A1ABBC]">
+                  <span className="font-mono text-xs text-[#B9B7B0]">
                     {ledgerHead ? `#${ledgerHead.sequence_number}` : "v1"}
                   </span>
                 </div>
               ) : (
-                <div className="aegis-well space-y-2 p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2 text-[#EEF2F6]">
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2 text-[#F1EEE8]">
                     <span className="flex items-center gap-2 font-medium">
                       <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                        className={`h-2 w-2 shrink-0 rounded-full ${
                           networkStatus?.frozen
-                            ? "bg-[#EF4444]"
+                            ? "bg-[#F87171]"
                             : connected && verification?.valid
                               ? "bg-[#34D399]"
-                              : "bg-[#F59E0B]"
+                              : "bg-[#DCA85A]"
                         }`}
                       />
                       Audit Ledger
                     </span>
-                    <span className="font-mono font-semibold tabular-nums text-[#34D399]">
+                    <span
+                      className={`font-semibold ${
+                        networkStatus?.frozen
+                          ? "text-[#F87171]"
+                          : connected && verification?.valid
+                            ? "text-[#34D399]"
+                            : "text-[#DCA85A]"
+                      }`}
+                    >
                       {ledgerHead
                         ? verification?.valid
                           ? "Verified"
@@ -315,11 +323,11 @@ export function ControlRoomApp() {
                         : "Standby"}
                     </span>
                   </div>
-                  <details className="font-mono text-xs text-[#A1ABBC]">
+                  <details className="font-mono text-xs text-[#B9B7B0]">
                     <summary className="cursor-pointer text-[#C7A978]">
                       Record {ledgerHead ? `#${ledgerHead.sequence_number}` : "—"} · Details
                     </summary>
-                    <p className="mt-1 truncate text-[#EEF2F6]">
+                    <p className="mt-1 truncate text-[#F1EEE8]">
                       Hash: {shortHash(ledgerHead?.event_hash)}
                     </p>
                   </details>
@@ -330,55 +338,55 @@ export function ControlRoomApp() {
 
           {/* Main Straight-On 16:9 Workspace Stage */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="border-b-2 border-[#7A623F]/45 bg-gradient-to-b from-[#17191C] to-[#111317] px-4 py-3.5 sm:px-6">
+            <header className="border-b border-[#F1EEE8]/8 bg-[#121418] px-5 py-4 sm:px-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="font-display text-2xl font-semibold tracking-tight text-[#EEF2F6]">
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-[#F1EEE8]">
                     {activeMeta.label}
                   </h1>
-                  <p className="text-sm text-[#A1ABBC]">{activeMeta.subtitle}</p>
+                  <p className="mt-0.5 text-sm text-[#B9B7B0]">{activeMeta.subtitle}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-3">
                   <div className="relative min-w-[235px] sm:w-64">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#A1ABBC]" />
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#B9B7B0]" />
                     <input
                       type="search"
                       aria-label="Global command search"
                       placeholder="Search agents, tasks..."
                       value={globalQuery}
                       onChange={(e) => setGlobalQuery(e.target.value)}
-                      className="w-full rounded-lg border border-[#C7A978]/30 bg-[#0B0D10] py-1.5 pl-9 pr-8 text-sm text-[#EEF2F6] placeholder:text-[#A1ABBC]"
+                      className="w-full rounded-lg border border-[#F1EEE8]/10 bg-[#0B0D10] py-1.5 pl-9 pr-8 text-sm text-[#F1EEE8] placeholder:text-[#B9B7B0]"
                     />
                     {globalQuery && (
                       <button
                         type="button"
                         aria-label="Clear command search"
                         onClick={() => setGlobalQuery("")}
-                        className="absolute right-2.5 top-2 text-[#A1ABBC] hover:text-[#EEF2F6]"
+                        className="absolute right-2.5 top-2 text-[#B9B7B0] hover:text-[#F1EEE8]"
                       >
                         <X className="h-4 w-4" />
                       </button>
                     )}
                   </div>
 
-                  {/* Discreet Static Connection Status (Not a noisy toggle or decorative beacon) */}
+                  {/* Discreet Text Connection Status */}
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium ${
+                    className={`inline-flex items-center gap-1.5 px-1.5 py-1 text-xs font-medium ${
                       networkStatus?.frozen
-                        ? "text-[#FFB4AB]"
+                        ? "text-[#F87171]"
                         : connected
                           ? "text-[#34D399]"
-                          : "text-[#F59E0B]"
+                          : "text-[#DCA85A]"
                     }`}
                   >
                     <span
                       className={`h-2 w-2 rounded-full ${
                         networkStatus?.frozen
-                          ? "bg-[#EF4444]"
+                          ? "bg-[#F87171]"
                           : connected
                             ? "bg-[#34D399]"
-                            : "bg-[#F59E0B]"
+                            : "bg-[#DCA85A]"
                       }`}
                     />
                     {connected
@@ -397,15 +405,14 @@ export function ControlRoomApp() {
                     New Contract Audit
                   </button>
 
-                  {/* Visually Secondary Confirmable Security Controls Shortcut */}
                   <div className="relative">
                     <button
                       type="button"
                       onClick={() => setSecurityMenuOpen((v) => !v)}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
                         networkStatus?.frozen
-                          ? "border-[#EF4444]/60 bg-[#93000A]/40 text-[#FFB4AB]"
-                          : "border-[#C7A978]/30 bg-[#0B0D10] text-[#A1ABBC] hover:border-[#DFC38F] hover:text-[#EEF2F6]"
+                          ? "border-[#F87171]/50 bg-[#93000A]/35 text-[#F87171]"
+                          : "border-[#F1EEE8]/12 bg-[#0B0D10] text-[#B9B7B0] hover:border-[#C7A978]/50 hover:text-[#F1EEE8]"
                       }`}
                     >
                       <Lock className="h-3.5 w-3.5" />
@@ -413,12 +420,12 @@ export function ControlRoomApp() {
                     </button>
 
                     {securityMenuOpen && (
-                      <div className="aegis-elevated absolute right-0 z-40 mt-2 w-72 space-y-2.5 p-3.5 text-xs">
-                        <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-2">
-                          <span className="font-semibold text-[#EEF2F6]">Security Safeguards</span>
-                          <ShieldAlert className="h-4 w-4 text-[#F59E0B]" />
+                      <div className="aegis-elevated absolute right-0 z-40 mt-2 w-72 space-y-2.5 p-4 text-xs">
+                        <div className="flex items-center justify-between border-b border-[#F1EEE8]/10 pb-2">
+                          <span className="font-semibold text-[#F1EEE8]">Security Safeguards</span>
+                          <ShieldAlert className="h-4 w-4 text-[#DCA85A]" />
                         </div>
-                        <p className="text-xs text-[#A1ABBC]">
+                        <p className="text-xs leading-relaxed text-[#B9B7B0]">
                           Pause writes, recalculate trust standings, or revoke a compromised agent
                           with confirmed authorization.
                         </p>
@@ -428,7 +435,7 @@ export function ControlRoomApp() {
                             setSecurityMenuOpen(false);
                             setActiveTab("trust");
                           }}
-                          className="w-full rounded border border-[#C7A978]/35 bg-[#0B0D10] px-3 py-2 text-left text-xs text-[#EEF2F6] hover:border-[#DFC38F]"
+                          className="w-full rounded-md bg-white/[0.04] px-3 py-2 text-left text-xs text-[#F1EEE8] hover:bg-white/[0.08]"
                         >
                           Open Pause &amp; Kill Switch Controls -&gt;
                         </button>
@@ -438,7 +445,7 @@ export function ControlRoomApp() {
                             setSecurityMenuOpen(false);
                             setActiveTab("replay");
                           }}
-                          className="w-full rounded border border-[#EEF2F6]/12 bg-[#0B0D10] px-3 py-2 text-left text-xs text-[#A1ABBC] hover:text-[#EEF2F6]"
+                          className="w-full rounded-md bg-white/[0.03] px-3 py-2 text-left text-xs text-[#B9B7B0] hover:bg-white/[0.07] hover:text-[#F1EEE8]"
                         >
                           Open Audit History Verification -&gt;
                         </button>
@@ -449,7 +456,7 @@ export function ControlRoomApp() {
               </div>
             </header>
 
-            <main className="flex-1 space-y-5 p-4 sm:p-6">
+            <main className="flex-1 space-y-5 p-5 sm:p-7">
               <div key={activeTab} role="tabpanel" aria-label={activeTab}>
                 {activeTab === "overview" && (
                   <NetworkOverview

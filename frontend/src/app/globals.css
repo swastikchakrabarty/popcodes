@@ -1,40 +1,23 @@
 @import "tailwindcss";
 
-/* Stitch MCP Design System: assets/6380593891368353253 ("AegisMesh Precision Champagne Hardware") */
+/* AegisMesh Precision Hardware Design System (Blender-Derived) */
 :root {
   color-scheme: dark;
-  --stitch-surface-lowest: #0b0d10;
-  --stitch-background: #0e1014;
-  --stitch-surface-low: #14171c;
-  --stitch-surface: #17191c;
-  --stitch-surface-high: #1e2127;
-  --stitch-surface-highest: #282c34;
-  --stitch-primary: #dfC38f;
-  --stitch-primary-container: #c7a978;
-  --stitch-primary-fixed: #f3dbb0;
-  --stitch-secondary: #34d399;
-  --stitch-tertiary: #d99b48;
-  --stitch-error: #ffb4ab;
-  --stitch-error-container: #93000a;
-  --stitch-outline-variant: #4d463b;
-
-  /* Precision Blender-Derived Hardware Tokens */
   --chassis-gold: #c7a978;
   --chassis-highlight: #dfc38f;
   --chassis-bronze: #7a623f;
   --studio-amber: #d99b48;
   --bg-ground: #0b0d10;
-  --bg-graphite: #17191c;
-  --bg-espresso: #15120f;
-  --bg-elevated: #1e2127;
-  --text-primary: #eef2f6;
-  --text-secondary: #a1abbc;
-  --border-chassis: rgba(199, 169, 120, 0.34);
-  --border-gold-strong: rgba(223, 195, 143, 0.56);
-  --border-bay: rgba(238, 242, 246, 0.08);
+  --bg-recessed: #0e1014;
+  --bg-graphite: #15171b;
+  --bg-elevated: #1c1f24;
+  --text-primary: #f1eee8;
+  --text-secondary: #b9b7b0;
+  --hairline-subtle: rgba(241, 238, 232, 0.08);
+  --hairline-gold: rgba(199, 169, 120, 0.22);
   --status-jade: #34d399;
-  --status-honey: #f59e0b;
-  --status-coral: #ef4444;
+  --status-amber: #dca85a;
+  --status-red: #f87171;
 
   --font-display: "Inter", "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-body: "Inter", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -56,8 +39,8 @@ body {
 .aegis-studio-stage {
   background-color: #07080a;
   background-image:
-    radial-gradient(ellipse 64% 48% at 78% 12%, rgba(217, 155, 72, 0.14), transparent 64%),
-    radial-gradient(ellipse 52% 40% at 14% 88%, rgba(201, 126, 46, 0.11), transparent 62%),
+    radial-gradient(ellipse 64% 48% at 78% 12%, rgba(217, 155, 72, 0.12), transparent 64%),
+    radial-gradient(ellipse 52% 40% at 14% 88%, rgba(201, 126, 46, 0.09), transparent 62%),
     url("/assets/studio_halo.webp");
   background-size: cover;
   background-position: center;
@@ -81,111 +64,115 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
-/* Outer Precision-Machined Brushed Champagne-Gold Chassis Envelope */
+/* Tier 1: Outer Brushed Champagne-Gold Metallic Hardware Chassis */
 .aegis-hardware-shell {
   position: relative;
   background: linear-gradient(
     145deg,
-    rgba(223, 195, 143, 0.48) 0%,
-    rgba(199, 169, 120, 0.34) 24%,
-    rgba(122, 98, 63, 0.28) 54%,
-    rgba(199, 169, 120, 0.38) 82%,
-    rgba(223, 195, 143, 0.50) 100%
+    rgba(223, 195, 143, 0.44) 0%,
+    rgba(199, 169, 120, 0.28) 28%,
+    rgba(122, 98, 63, 0.24) 56%,
+    rgba(199, 169, 120, 0.34) 84%,
+    rgba(223, 195, 143, 0.46) 100%
   );
-  border: 1px solid rgba(223, 195, 143, 0.45);
+  border: 1px solid rgba(223, 195, 143, 0.42);
   border-radius: 14px;
-  padding: 6px;
+  padding: 5px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 210, 0.26),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.72),
-    0 26px 70px -18px rgba(0, 0, 0, 0.94),
-    0 0 42px -12px rgba(217, 155, 72, 0.16);
+    inset 0 1px 0 rgba(255, 240, 212, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.78),
+    0 28px 72px -18px rgba(0, 0, 0, 0.94);
 }
 
 .aegis-hardware-core {
-  background: linear-gradient(180deg, #121418 0%, #0d0f13 100%);
-  border: 1px solid rgba(122, 98, 63, 0.42);
+  background: linear-gradient(180deg, #111317 0%, #0b0d10 100%);
+  border: 1px solid rgba(122, 98, 63, 0.36);
   border-radius: 9px;
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.85);
 }
 
-/* Modular Sculpted Hardware Instrument Bays (Multi-step chamfer & recessed depth) */
-.aegis-chassis {
-  background: linear-gradient(180deg, #1a1d22 0%, #13161a 100%);
-  border: 1px solid rgba(199, 169, 120, 0.34);
-  border-radius: 10px;
-  box-shadow:
-    inset 0 1px 0 rgba(223, 195, 143, 0.20),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
-    0 12px 28px -14px rgba(0, 0, 0, 0.90);
-}
-
+/* Tier 2: Unified Recessed Work Surface (No harsh gold box outlines) */
 .aegis-bay {
   position: relative;
-  background: linear-gradient(180deg, #17191c 0%, #121418 100%);
-  border: 1px solid rgba(199, 169, 120, 0.30);
+  background: linear-gradient(180deg, #121419 0%, #0d0f13 100%);
+  border: 1px solid rgba(241, 238, 232, 0.08);
+  border-top-color: rgba(199, 169, 120, 0.16);
   border-radius: 10px;
   box-shadow:
-    inset 0 1px 0 rgba(223, 195, 143, 0.15),
-    inset 0 -2px 8px rgba(0, 0, 0, 0.60),
-    0 10px 24px -12px rgba(0, 0, 0, 0.82);
+    inset 0 2px 10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(241, 238, 232, 0.04),
+    0 10px 22px -14px rgba(0, 0, 0, 0.88);
 }
 
+/* Unified Recessed Instrument Strip (Single recessed channel for KPI readouts) */
+.aegis-recessed-strip {
+  background: linear-gradient(180deg, #0b0d10 0%, #0e1014 100%);
+  border: 1px solid rgba(241, 238, 232, 0.08);
+  border-top-color: rgba(0, 0, 0, 0.75);
+  border-bottom-color: rgba(199, 169, 120, 0.18);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.86),
+    inset 0 -1px 0 rgba(223, 195, 143, 0.08),
+    0 8px 18px -12px rgba(0, 0, 0, 0.82);
+}
+
+/* Subtle Compact Status/Context Strip */
+.aegis-chassis {
+  background: linear-gradient(180deg, #16181d 0%, #111317 100%);
+  border: 1px solid rgba(241, 238, 232, 0.08);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(241, 238, 232, 0.05),
+    0 8px 18px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* Tier 3: Raised Elevated Surface (Drawers, Popovers, Modals) */
 .aegis-elevated {
-  background: linear-gradient(180deg, #1e2127 0%, #16181d 100%);
-  border: 1px solid rgba(223, 195, 143, 0.38);
+  background: linear-gradient(180deg, #1b1e23 0%, #131519 100%);
+  border: 1px solid rgba(199, 169, 120, 0.28);
   border-radius: 10px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 212, 0.20),
-    0 22px 46px -14px rgba(0, 0, 0, 0.92);
+    inset 0 1px 0 rgba(241, 238, 232, 0.10),
+    0 24px 48px -14px rgba(0, 0, 0, 0.94);
 }
 
-/* Deep Recessed Obsidian Well inside Hardware Flange */
+/* Subtle flat recessed well for secondary inputs & details without heavy borders */
 .aegis-well {
-  background: linear-gradient(180deg, #0b0d10 0%, #090b0e 100%);
-  border: 1px solid rgba(199, 169, 120, 0.16);
+  background-color: #0b0d10;
+  border: 1px solid rgba(241, 238, 232, 0.06);
   border-radius: 8px;
-  box-shadow:
-    inset 0 3px 10px rgba(0, 0, 0, 0.88),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.55);
 }
 
-/* Sculpted Brushed Champagne Metallic Hardware Action Pad */
+/* Tier 3 Primary Champagne Action Hardware Pad */
 .aegis-gold-pad {
   background: linear-gradient(180deg, #e7cb9b 0%, #c7a978 52%, #a28352 100%);
-  border: 1px solid #f0d7ac;
+  border: 1px solid rgba(243, 219, 176, 0.85);
   color: #0b0d10;
   box-shadow:
-    inset 0 1px 0 rgba(255, 246, 226, 0.55),
+    inset 0 1px 0 rgba(255, 246, 226, 0.52),
     inset 0 -1px 0 rgba(74, 56, 28, 0.45),
-    0 6px 14px -6px rgba(0, 0, 0, 0.8);
+    0 6px 14px -6px rgba(0, 0, 0, 0.82);
 }
 
 .aegis-gold-pad:hover {
   background: linear-gradient(180deg, #f2d9ac 0%, #d5b683 54%, #b0905d 100%);
 }
 
-/* Static Dimensional Chart Cradle Architecture (Mirrors Blender 05_ChartBay_3D) */
+/* Tier 3 Raised-from-Recess Dimensional Chart Housing (05_ChartBay_3D) */
 .aegis-chart-stage {
   position: relative;
-  background:
-    repeating-linear-gradient(
-      to right,
-      transparent 0px,
-      transparent 96px,
-      rgba(122, 98, 63, 0.10) 96px,
-      rgba(122, 98, 63, 0.10) 98px
-    ),
-    linear-gradient(180deg, #0c0e12 0%, #090b0e 78%, #15120f 100%);
-  border: 1px solid rgba(199, 169, 120, 0.34);
+  background: linear-gradient(180deg, #0d0f13 0%, #0a0c0f 82%, #14110e 100%);
+  border: 1px solid rgba(199, 169, 120, 0.24);
+  border-top-color: rgba(223, 195, 143, 0.34);
   border-radius: 10px;
   box-shadow:
-    inset 0 4px 16px rgba(0, 0, 0, 0.92),
+    inset 0 4px 16px rgba(0, 0, 0, 0.86),
     inset 0 1px 0 rgba(223, 195, 143, 0.14),
-    0 14px 30px -14px rgba(0, 0, 0, 0.92);
+    0 16px 30px -14px rgba(0, 0, 0, 0.92);
 }
 
-/* WCAG visible champagne-brass keyboard focus rings */
+/* Accessible visible champagne focus rings */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -196,10 +183,8 @@ summary:focus-visible {
   outline-offset: 2px;
 }
 
-/* Static recessed loading blocks (zero continuous animation shimmer) */
 .aegis-skeleton {
-  background-color: #16191f;
-  border: 1px solid rgba(199, 169, 120, 0.10);
+  background-color: #15181e;
   border-radius: 6px;
 }
 
@@ -214,7 +199,7 @@ summary:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #33373f;
+  background: #2f333b;
   border-radius: 9999px;
 }
 

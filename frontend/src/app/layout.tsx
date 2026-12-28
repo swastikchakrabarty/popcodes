@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="aegis-studio-stage min-h-screen text-[#EEF2F6] antialiased selection:bg-[#C7A978]/35 selection:text-[#F3DBB0]">
+      <body className="aegis-studio-stage min-h-screen text-[#F1EEE8] antialiased selection:bg-[#C7A978]/35 selection:text-[#F1EEE8]">
         {children}
       </body>
     </html>
