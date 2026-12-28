@@ -73,6 +73,7 @@ class VerdictSet(Strict):
     claim_set_hash: Hash
     verdicts: list[Verdict]
     has_contradiction: bool
+    missing_policy_flags: list[PolicyFlag] = Field(default_factory=list)
 
 
 class RiskMemo(Strict):
@@ -132,12 +133,31 @@ class SignedExecutionHandoffs(Strict):
 class ExecuteRequest(Strict):
     specification_hash: Hash
     contract_text: str = Field(min_length=1, max_length=65536)
-    verifier_agent_id: Identifier
-    synthesizer_agent_id: Identifier
+    verifier_agent_id: Identifier | None = None
+    synthesizer_agent_id: Identifier | None = None
     backup_agent_id: Identifier | None = None
     adapter: AdapterKind = "deterministic"
     scenario: ScenarioMode = "auto"
     signed_handoffs: SignedExecutionHandoffs | None = None
+
+    @model_validator(mode="after")
+    def all_or_no_explicit_roles(self) -> Self:
+        if (self.verifier_agent_id is None) != (self.synthesizer_agent_id is None):
+            raise ValueError("Supply both explicit roles or omit both for autonomous discovery")
+        return self
+
+
+class TeamPlan(Strict):
+    task_id: Identifier
+    scout_agent_id: Identifier
+    verifier_agent_id: Identifier
+    synthesizer_agent_id: Identifier
+    backup_agent_id: Identifier | None = None
+    verifier_ranked: list[Identifier]
+    synthesizer_ranked: list[Identifier]
+    policy: str = (
+        "aegismesh.team.v1: capability, permission, liveness, capacity, owner diversity, trust"
+    )
 
 
 class ExecutionStepView(Strict):

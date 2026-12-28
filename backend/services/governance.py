@@ -104,37 +104,45 @@ def authenticate_operator(
     now: int,
     expected_action: OperatorAction,
     expected_target: str,
+    *,
+    audit_rejections: bool = True,
 ) -> OperatorPrincipal:
     body = signed.body
     body_hash = digest(body.model_dump())
     principal = db.get(OperatorPrincipal, body.operator_id)
     if principal is None or principal.revoked_at is not None:
-        append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "unknown_operator"})
+        if audit_rejections:
+            append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "unknown_operator"})
         raise Problem(401, "unknown_operator", "Operator key is not authorized")
     if not verify(principal.public_key_ed25519, body.model_dump(), signed.signature):
-        append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "invalid_signature"})
+        if audit_rejections:
+            append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "invalid_signature"})
         raise Problem(401, "invalid_signature", "Operator signature verification failed")
     raw_payload = signed.payload.model_dump(exclude_unset=True)
     if (
         digest(raw_payload) != body.payload_hash
         and digest(signed.payload.model_dump()) != body.payload_hash
     ):
-        append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "payload_mismatch"})
+        if audit_rejections:
+            append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "payload_mismatch"})
         raise Problem(401, "payload_mismatch", "Operator payload digest mismatch")
     if abs(now - body.timestamp_ms) > settings.max_skew_seconds * 1000:
-        append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "stale_timestamp"})
+        if audit_rejections:
+            append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "stale_timestamp"})
         raise Problem(401, "stale_timestamp", "Operator timestamp outside allowed window")
     if body.nonce <= principal.last_accepted_nonce:
-        append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "replay"})
+        if audit_rejections:
+            append(db, "AUTH_REJECTED", body_hash, metadata={"reason": "replay"})
         raise Problem(409, "replay", "Operator nonce must strictly increase")
     if body.action != expected_action or body.target_id != expected_target:
-        append(
-            db,
-            "ACTION_REJECTED",
-            body_hash,
-            actor=principal.operator_id,
-            metadata={"reason": "wrong_target"},
-        )
+        if audit_rejections:
+            append(
+                db,
+                "ACTION_REJECTED",
+                body_hash,
+                actor=principal.operator_id,
+                metadata={"reason": "wrong_target"},
+            )
         raise Problem(403, "wrong_target", "Operator envelope does not match governance action")
     return principal
 

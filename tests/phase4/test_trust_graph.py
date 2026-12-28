@@ -210,3 +210,76 @@ async def test_receipt_backed_reviews_reputation_history_and_sybil_rejection(
     with transaction(engine) as db:
         ev_types = set(db.scalars(text("SELECT DISTINCT event_type FROM events")).all())
         assert "TRUST_RECOMPUTED" in ev_types
+
+
+async def test_signed_review_deduplicated_and_unsigned_receipt_has_no_credit(gov_lab, client):
+    lab, _ = gov_lab
+    result = await run_task_pipeline(lab, "signed_review", CLEAN_CONTRACT, "clean")
+    receipt = result["receipts"][0]
+    signed_payload = {
+        "task_id": "signed_review",
+        "subject_id": "scout_01",
+        "receipt_id": receipt["receipt_id"],
+        "rating_bp": 10000,
+    }
+
+    async def review(task_id, payload):
+        return await client.post(
+            "governance/reviews",
+            json=sign_action_envelope(
+                lab,
+                "verifier_01",
+                "submit_review",
+                "submit:review",
+                task_id,
+                payload,
+            ),
+        )
+
+    first = await review("signed_review", signed_payload)
+    assert first.status_code == 201 and first.json()["verified"]
+    repeated = await review("signed_review", signed_payload)
+    assert repeated.status_code == 409 and repeated.json()["error"]["code"] == "duplicate_review"
+    implicit = await review(
+        "signed_review", {k: v for k, v in signed_payload.items() if k != "receipt_id"}
+    )
+    assert implicit.status_code == 409
+
+    spec = await lab.publish("unsigned_review", task_type="AUDIT_CONTRACT_CLAUSES")
+    await lab.bid("scout_01", spec)
+    await lab.assign(await lab.discover(spec))
+    unsigned = await lab.send(
+        "tasks/unsigned_review/execute",
+        "creator",
+        "execute_task",
+        "unsigned_review",
+        {
+            "specification_hash": spec["specification_hash"],
+            "contract_text": CLEAN_CONTRACT,
+            "verifier_agent_id": "verifier_01",
+            "synthesizer_agent_id": "synthesizer_01",
+        },
+        201,
+    )
+    assert unsigned["receipts"][0]["from_signature_reference"] is None
+    unsigned_payload = {
+        "task_id": "unsigned_review",
+        "subject_id": "scout_01",
+        "receipt_id": unsigned["receipts"][0]["receipt_id"],
+        "rating_bp": 10000,
+    }
+    for _ in range(2):
+        response = await review("unsigned_review", unsigned_payload)
+        assert response.status_code == 201
+        assert response.json()["verified"] is False and response.json()["effective_weight_bp"] == 0
+
+
+def test_missing_explicit_trust_anchor_never_bootstraps_disconnected_ring():
+    result = compute_eigentrust(
+        ["a", "b", "anchor"],
+        {"a": "o1", "b": "o2", "anchor": "o3"},
+        dict.fromkeys(["a", "b", "anchor"], "ACTIVE"),
+        [TrustEdgeInput("x", "a", "b", 10000, True), TrustEdgeInput("y", "b", "a", 10000, True)],
+        seed_agents=["anchor"],
+    )
+    assert result.scores_bp == {"a": 0, "b": 0, "anchor": 0}

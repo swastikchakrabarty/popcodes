@@ -32,14 +32,14 @@ Open **`http://127.0.0.1:3000`** in a browser.
 
 ## Step 3 — Live Control Room Walkthrough (2 Minutes)
 
-1. **Network Overview**: Point out the live ledger head sequence (`Seq #171`), hash-chain
+1. **Network Overview**: Point out the live ledger head sequence (at least 171 events after seeding), hash-chain
    `VALID` verification pill, `SSE: LIVE` feed status, and real online/probation/revoked
    agent counts.
 2. **Registry & Capabilities**: Inspect `scout_01` vs `sibling_scout` (`QUARANTINED`) vs
    `rogue_scout` (`REVOKED`), showing strict separation between **Lifecycle** and
    **Presence**, plus active vs revoked `Key Epoch` leases.
 3. **Discovery Auctions**: Select `audit_p4`, display the Recharts basis-point breakdown,
-   deterministic 5-level tie-break rationale, and machine-readable rejection tags
+   deterministic 5-level tie-break rationale, autonomous Verifier/Synthesizer team plan (`GET /api/v1/tasks/{task_id}/team` for a newly assigned task before execution), and machine-readable rejection tags
    (`OWNER_CONFLICT`, `AGENT_OFFLINE`, etc.).
 4. **Audit DAG & `INSUFFICIENT_EVIDENCE`**: Switch to **Audit DAG & Memos** to inspect the
    React Flow `Scout -> Verifier -> Synthesizer` graph, character-offset span quotes, and
@@ -62,8 +62,10 @@ cat artifacts/report.md
 Highlight:
 - Invalid signatures, key epochs, nonce replays, concurrent duplicate races (`[200, 409, ...]`),
   expired leases, shifted offsets, forged verdicts (`409`), and canary quarantine failover.
-- **Documented Honest Bypass**: distinct-owner micro-task credibility farming (`10000 bp`)
-  alongside our concrete v2 stake-weighting & repeat-pair decay mitigation.
+- **Historical bypass regression**: the original one-unit micro-task farming attack reached
+  `10000 bp`; after signed receipt enforcement, review deduplication, the 100-unit trust
+  stake floor, and explicit trust-anchor behavior it earns `0 bp`. Higher-stake collusion
+  remains a residual risk. Show the generated report rather than claiming universal security.
 
 ## Clean Reset Between Judge Sessions
 

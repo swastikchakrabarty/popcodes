@@ -121,24 +121,23 @@ async def run_task_pipeline(
     await lab.bid("backup_scout", spec)
     discovery = await lab.discover(spec)
     await lab.assign(discovery)
-    primary = discovery["selected_agent"]
-    alternates = [a["agent_id"] for a in discovery["ranked_alternates"]]
-    backup = alternates[0] if alternates else None
+    team = (await lab.http.get(f"tasks/{task_id}/team")).raise_for_status().json()
+    primary = team["scout_agent_id"]
+    backup = team["backup_agent_id"]
+    verifier, synthesizer = team["verifier_agent_id"], team["synthesizer_agent_id"]
     handoffs = build_signed_handoffs(
         lab,
         task_id,
         contract_text,
         primary,
         backup,
-        "verifier_01",
-        "synthesizer_01",
+        verifier,
+        synthesizer,
         scenario=scenario,
     )
     payload = {
         "specification_hash": spec["specification_hash"],
         "contract_text": contract_text,
-        "verifier_agent_id": "verifier_01",
-        "synthesizer_agent_id": "synthesizer_01",
         "backup_agent_id": backup,
         "adapter": "deterministic",
         "scenario": scenario,

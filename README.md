@@ -36,13 +36,13 @@ verifiable, receipt-backed risk memoranda in an append-only SQLite hash chain.
   contract & operator controls, and deterministic Task Trace Replay.
 - **Phase 6 (Validation and Submission)**: Isolated defensive adversarial test suite
   (`scripts/run_attacks.py` generating `artifacts/report.json` and `artifacts/report.md`,
-  including a documented honest bypass with concrete v2 mitigation), guarded demo
+  including the historical micro-task bypass regression and its current mitigation), guarded demo
   reset (`scripts/reset_demo.py`), offline micro-benchmarks (`scripts/bench_phase6.py`),
   non-root multi-stage `Dockerfile` / `Dockerfile.frontend` / `docker-compose.yml`, and
   complete judge presentation & demo script.
 
-All 6 planned hackathon phases in [PHASES.md](PHASES.md) are implemented cleanly
-offline-first.
+All six planned phases are integrated offline-first. The post-QA hardening
+changes and remaining limitations are documented in [Security hardening](docs/SECURITY_HARDENING.md).
 
 ## Start locally
 
@@ -93,6 +93,6 @@ and demos run offline without external APIs or credentials.
 - [Control Room architecture & proxy guide](docs/CONTROL_ROOM.md)
 - [Security](docs/SECURITY.md) & [Threat model](docs/THREAT_MODEL.md)
 - [Benchmarks & limitations](docs/BENCHMARKS.md)
-- [Judge demo script](docs/DEMO_SCRIPT.md) & [Final presentation](docs/FINAL_PRESENTATION.md)
+- [Judge one-page brief](docs/JUDGE_ONE_PAGE.md), [demo script](docs/DEMO_SCRIPT.md) & [final presentation](docs/FINAL_PRESENTATION.md)
 - [Phase 1](docs/PHASE_1_REPORT.md), [Phase 2](docs/PHASE_2_REPORT.md), [Phase 3](docs/PHASE_3_REPORT.md), [Phase 4](docs/PHASE_4_REPORT.md), [Phase 5](docs/PHASE_5_REPORT.md), and [Phase 6](docs/PHASE_6_REPORT.md) reports
 - [Engineering decision log](AI_LOG.md)

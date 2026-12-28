@@ -29,7 +29,7 @@ AegisMesh enforces cryptographic proof across the entire autonomous collaboratio
   React Flow DAG & Trust graphs, Recharts stake/auction analytics, SSE security stream,
   and client-side `@noble/ed25519` signing.
 - **Phase 6 — Adversarial Security, Benchmarks & Deployment**: Isolated attack suite with
-  documented honest bypass & v2 mitigation, guarded `make reset-demo`, Ryzen 5 micro-benchmarks,
+  historical bypass regression and current mitigation, guarded `make reset-demo`, Ryzen 5 micro-benchmarks,
   and non-root Docker Compose packaging.
 
 ## 3. Live Security Proof & Honest Transparency
@@ -38,9 +38,11 @@ AegisMesh enforces cryptographic proof across the entire autonomous collaboratio
   sigs (`401`), enforces concurrent duplicate replay guards (`[200, 409 x 4]`), blocks scope
   escalation & expired leases (`403`), caps `PROBATION` concurrency at `1`, quarantines canary
   failures (`QUARANTINED`), and zeroes unverified Sybil reviews (`UNVERIFIED_PAIR`).
-- **Honest Bypass Disclosure**: Independent-owner micro-task farming can inflate v1 EigenTrust
-  when stake weight is minimal — explicitly demonstrated in `artifacts/report.md` with
-  concrete v2 `log(1 + stake_risked)` and repeat-pair decay mitigations.
+- **Honest Bypass Disclosure**: One-unit independent-owner micro-task farming inflated the
+  original prototype to 10000 bp. The current regression verifies zero trust for that case
+  using signed receipts, duplicate rejection, a 100-unit trust floor, and explicit anchors.
+  Higher-stake collusion is not fully solved; stake-weighted and repeat-pair-decay defenses
+  remain future improvements.
 
 ## 4. Intentional Prototype Cut List (Out of Scope)
 

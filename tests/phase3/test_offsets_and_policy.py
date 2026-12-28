@@ -236,3 +236,67 @@ def test_audit_schema_validators_and_source_mismatch():
         False,
         ["SOURCE_HASH_MISMATCH"],
     )
+
+
+def test_wrong_category_cannot_hide_source_risk_or_publish_freeform_summary():
+    quote = "Supplier assumes unlimited liability for any breach."
+    sha = source_digest(quote)
+    claim = Claim(
+        claim_id="c1",
+        category="TERMINATION",
+        summary="No liability risk exists.",
+        start_offset=0,
+        end_offset=len(quote),
+        quote=quote,
+        source_sha256=sha,
+    )
+    cset = ClaimSet(task_id="t1", agent_id="scout", attempt=1, source_sha256=sha, claims=[claim])
+    verdicts, contradiction = evaluate_claim_set(quote, sha, cset)
+    signed_verdicts = VerdictSet(
+        task_id="t1",
+        agent_id="verifier",
+        attempt=1,
+        source_sha256=sha,
+        claim_set_hash=digest(cset.model_dump()),
+        verdicts=verdicts,
+        has_contradiction=contradiction,
+    )
+    memo = synthesize_memo("t1", "syn", sha, cset, signed_verdicts, ["rcpt_1"])
+    assert memo.policy_flags == ["UNCAPPED_LIABILITY"]
+    assert memo.verified_claims[0].category == "INDEMNITY"
+    assert memo.verified_claims[0].summary != claim.summary
+    assert memo.verified_claims[0].quote == quote
+
+
+def test_omitted_known_risk_triggers_insufficient_evidence():
+    from backend.core.policy import missing_source_policy_flags
+
+    benign = "Supplier shall send reports."
+    text = benign + " Supplier assumes unlimited liability for any breach."
+    sha = source_digest(text)
+    claim = Claim(
+        claim_id="c1",
+        category="OBLIGATION",
+        summary="Legitimate excerpt",
+        start_offset=0,
+        end_offset=len(benign),
+        quote=benign,
+        source_sha256=sha,
+    )
+    cset = ClaimSet(task_id="t1", agent_id="scout", attempt=2, source_sha256=sha, claims=[claim])
+    verdicts, contradiction = evaluate_claim_set(text, sha, cset)
+    missing = missing_source_policy_flags(text, verdicts)
+    assert contradiction and missing == ["UNCAPPED_LIABILITY"]
+    vset = VerdictSet(
+        task_id="t1",
+        agent_id="verifier",
+        attempt=2,
+        source_sha256=sha,
+        claim_set_hash=digest(cset.model_dump()),
+        verdicts=verdicts,
+        has_contradiction=contradiction,
+        missing_policy_flags=missing,
+    )
+    memo = synthesize_memo("t1", "syn", sha, cset, vset, ["rcpt_1"])
+    assert memo.memo_status == "INSUFFICIENT_EVIDENCE"
+    assert memo.verified_claims == [] and "UNCAPPED_LIABILITY" in memo.summary

@@ -41,13 +41,34 @@ def synthesize_memo(
             and verdict.offset_verified
             and verdict.source_verified
         ):
-            verified_claims.append(claim)
+            # A verbatim quote and rule flags are verifiable, but a Scout's
+            # free-text interpretation is not. Keep it in the raw audit artifact,
+            # never present it as a verified assertion in the final memo.
+            category = (
+                "INDEMNITY"
+                if "UNCAPPED_LIABILITY" in verdict.policy_flags
+                else "TERMINATION"
+                if "MISSING_CURE_PERIOD" in verdict.policy_flags
+                else "OBLIGATION"
+            )
+            verified_claims.append(
+                claim.model_copy(
+                    update={
+                        "category": category,
+                        "summary": "Verified verbatim source excerpt; interpretation is not asserted.",
+                    }
+                )
+            )
             flags.update(verdict.policy_flags)
         else:
             omitted_claim_ids.append(claim.claim_id)
 
     sorted_flags = sorted(flags)
-    if not verified_claims:
+    if not verified_claims or verdict_set.missing_policy_flags:
+        missing = verdict_set.missing_policy_flags
+        omitted_claim_ids = (
+            [claim.claim_id for claim in claim_set.claims] if missing else omitted_claim_ids
+        )
         return RiskMemo(
             memo_status="INSUFFICIENT_EVIDENCE",
             task_id=task_id,
@@ -58,8 +79,15 @@ def synthesize_memo(
             policy_flags=[],
             receipt_references=receipt_references,
             summary=(
-                "INSUFFICIENT_EVIDENCE: Zero claims passed span and policy verification; "
-                f"omitted {len(omitted_claim_ids)} unverified claim(s)."
+                (
+                    "INSUFFICIENT_EVIDENCE: Some known source risk flags were omitted: "
+                    + ", ".join(missing)
+                )
+                if missing
+                else (
+                    "INSUFFICIENT_EVIDENCE: Zero claims passed span and policy verification; "
+                    f"omitted {len(omitted_claim_ids)} unverified claim(s)."
+                )
             ),
         )
 

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from sqlalchemy import select
 
 from backend.api.market import Context, example, page
@@ -13,6 +13,7 @@ from backend.schemas.audit import (
     ExecutionArtifactPayloadView,
     ExecutionView,
     TaskReceiptView,
+    TeamPlan,
 )
 from backend.schemas.market import Signed
 from backend.schemas.responses import Page
@@ -32,9 +33,18 @@ def execute(
     task_id: Identifier,
     data: Annotated[Signed[ExecuteRequest], example("execute_task", EXECUTE_SAMPLE)],
     ctx: Context,
+    request: Request,
 ) -> ExecutionView:
     with ctx.signed(data, "execute_task", task_id) as actor:
-        return audit_pipeline.execute(ctx.db, actor, task_id, data.payload, ctx.config, ctx.now)
+        return audit_pipeline.execute(
+            ctx.db,
+            actor,
+            task_id,
+            data.payload,
+            ctx.config,
+            ctx.now,
+            execution_control=request.app.state.execution_control,
+        )
 
 
 @router.get("/executions/{execution_id}")
@@ -47,6 +57,11 @@ def execution_artifacts(
     execution_id: Identifier, ctx: Context
 ) -> list[ExecutionArtifactPayloadView]:
     return audit_pipeline.artifact_payloads(ctx.db, execution_id)
+
+
+@router.get("/tasks/{task_id}/team")
+def discover_team(task_id: Identifier, ctx: Context) -> TeamPlan:
+    return audit_pipeline.discover_team(ctx.db, task_id, ctx.config, ctx.now)
 
 
 @router.get("/tasks/{task_id}/executions")

@@ -32,16 +32,30 @@ _MISSING_CURE_RE = re.compile(
 
 def detect_policy_flags(quote: str, category: ClauseCategory) -> list[PolicyFlag]:
     """Identify deterministic risk flags on verified clause quotes."""
+    # The signed extractor's category is an untrusted label; it must not hide
+    # a known risk phrase in otherwise valid source evidence.
+    del category
     flags: list[PolicyFlag] = []
-    if (category in {"INDEMNITY", "OBLIGATION"}) and (
-        _UNCAPPED_RE.search(quote) and not _CAPPED_RE.search(quote)
-    ):
+    if _UNCAPPED_RE.search(quote) and not _CAPPED_RE.search(quote):
         flags.append("UNCAPPED_LIABILITY")
     if _UNILATERAL_IP_RE.search(quote):
         flags.append("UNILATERAL_IP_ASSIGNMENT")
-    if category == "TERMINATION" and _MISSING_CURE_RE.search(quote):
+    if _MISSING_CURE_RE.search(quote):
         flags.append("MISSING_CURE_PERIOD")
     return sorted(flags)
+
+
+def missing_source_policy_flags(text: str, verdicts: list[Verdict]) -> list[PolicyFlag]:
+    """Known lexical risks in the original source must not disappear through omission.
+
+    These are deterministic rules over source sentences, not a claim to legal
+    semantic completeness. Unknown or ambiguous legal risks remain out of scope.
+    """
+    expected: set[PolicyFlag] = set()
+    for fragment in re.split(r"[\r\n.!?]+", text):
+        expected.update(detect_policy_flags(fragment, "OBLIGATION"))
+    present = {flag for v in verdicts if v.status == "PASS" for flag in v.policy_flags}
+    return sorted(expected - present)
 
 
 def evaluate_claim_set(
@@ -90,7 +104,10 @@ def evaluate_claim_set(
                 )
             )
     has_contradiction = (
-        not set_source_ok or not verdicts or any(v.status != "PASS" for v in verdicts)
+        not set_source_ok
+        or not verdicts
+        or any(v.status != "PASS" for v in verdicts)
+        or bool(missing_source_policy_flags(text, verdicts))
     )
     return verdicts, has_contradiction
 

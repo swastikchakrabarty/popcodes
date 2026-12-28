@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Body, Request
 from sqlalchemy import Engine
@@ -37,6 +37,7 @@ from backend.schemas.governance import (
 from backend.schemas.market import Signed
 from backend.schemas.responses import Page
 from backend.services import governance, slashing, trust
+from backend.services.execution_control import ExecutionControl
 
 router = APIRouter(prefix="/governance", tags=["governance"])
 
@@ -69,36 +70,40 @@ def _operator_tx(
     signed: SignedOperator[Any],
     action: OperatorAction,
     target_id: str,
+    *,
+    accepted_now: int | None = None,
 ) -> Iterator[tuple[Session, OperatorPrincipal, int]]:
     clock: Callable[[], int] = request.app.state.clock
     failure: Problem | None = None
-    with transaction(engine, write=True) as db:
-        now = clock()
-        try:
-            operator = governance.authenticate_operator(
-                db, signed, settings, now, action, target_id
-            )
-            with db.begin_nested():
-                yield db, operator, now
-                operator.last_accepted_nonce = signed.body.nonce
-        except Problem as exc:
-            if failure is None:
-                failure = exc
-                if exc.code not in {
-                    "unknown_operator",
-                    "invalid_signature",
-                    "payload_mismatch",
-                    "stale_timestamp",
-                    "replay",
-                    "wrong_target",
-                }:
-                    append(
-                        db,
-                        "ACTION_REJECTED",
-                        digest(signed.body.model_dump()),
-                        actor=signed.body.operator_id,
-                        metadata={"reason": exc.code},
-                    )
+    control = cast(ExecutionControl, request.app.state.execution_control)
+    with control.operator_lock:
+        with transaction(engine, write=True) as db:
+            now = clock() if accepted_now is None else accepted_now
+            try:
+                operator = governance.authenticate_operator(
+                    db, signed, settings, now, action, target_id
+                )
+                with db.begin_nested():
+                    yield db, operator, now
+                    operator.last_accepted_nonce = signed.body.nonce
+            except Problem as exc:
+                if failure is None:
+                    failure = exc
+                    if exc.code not in {
+                        "unknown_operator",
+                        "invalid_signature",
+                        "payload_mismatch",
+                        "stale_timestamp",
+                        "replay",
+                        "wrong_target",
+                    }:
+                        append(
+                            db,
+                            "ACTION_REJECTED",
+                            digest(signed.body.model_dump()),
+                            actor=signed.body.operator_id,
+                            metadata={"reason": exc.code},
+                        )
     if failure is not None:
         raise failure
 
@@ -132,12 +137,47 @@ def freeze_network(
     db: Database,
     config: Config,
 ) -> NetworkStatusView:
-    with _operator_tx(request, db, config, data, "freeze_network", "network") as (
-        session,
-        operator,
-        now,
-    ):
-        return governance.freeze_network(session, operator, data.payload.reason, now)
+    control = cast(ExecutionControl, request.app.state.execution_control)
+    # Verify against committed state before waiting for the execution's writer lock.
+    # Failed preflight still uses the usual transaction to preserve rejection audit.
+    with control.operator_lock:
+        signal = False
+        accepted_now = cast(int, request.app.state.clock())
+        try:
+            with transaction(db) as reader:
+                governance.authenticate_operator(
+                    reader,
+                    data,
+                    config,
+                    accepted_now,
+                    "freeze_network",
+                    "network",
+                    audit_rejections=False,
+                )
+                signal = not governance.is_frozen(reader)
+        except Problem:
+            pass
+        if signal:
+            with control.completion_lock:
+                control.freeze_pending.set()
+        try:
+            with _operator_tx(
+                request,
+                db,
+                config,
+                data,
+                "freeze_network",
+                "network",
+                accepted_now=accepted_now if signal else None,
+            ) as (
+                session,
+                operator,
+                now,
+            ):
+                return governance.freeze_network(session, operator, data.payload.reason, now)
+        finally:
+            if signal:
+                control.freeze_pending.clear()
 
 
 @router.post("/unfreeze-network")

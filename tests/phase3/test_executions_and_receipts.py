@@ -481,3 +481,261 @@ async def test_additional_pipeline_receipt_and_auth_guards(
     with transaction(engine, write=True) as db:
         db.get_one(AuditExecution, done["execution_id"]).memo_json = "{"
     assert (await client.get(f"executions/{done['execution_id']}")).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "quote",
+        "offset",
+        "summary",
+        "claim_summary",
+        "receipt",
+        "omitted",
+        "missing_claim",
+        "duplicate_claim",
+        "agent_id",
+    ],
+)
+async def test_signed_memo_requires_exact_verified_result(
+    audit_lab, assigned_task, client, mutation
+):
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    handoffs = build_signed_handoffs(
+        audit_lab,
+        task_id,
+        CLEAN_CONTRACT,
+        "scout_01",
+        "backup_scout",
+        "verifier_01",
+        "synthesizer_01",
+        scenario="clean",
+    )
+    memo = handoffs["memo"]["payload"]
+    if mutation == "quote":
+        memo["verified_claims"][0]["quote"] = "SYNTHETIC QUOTE NOT IN THE CONTRACT"
+    elif mutation == "offset":
+        memo["verified_claims"][0]["start_offset"] += 1
+    elif mutation == "summary":
+        memo["summary"] = "Invented risk summary"
+    elif mutation == "claim_summary":
+        memo["verified_claims"][0]["summary"] = "Invented claim summary"
+    elif mutation == "receipt":
+        memo["receipt_references"].append("fabricated_receipt")
+    elif mutation == "omitted":
+        memo["omitted_claim_ids"].append("fabricated_claim")
+    elif mutation == "missing_claim":
+        memo["verified_claims"].pop()
+    elif mutation == "duplicate_claim":
+        memo["verified_claims"].append(memo["verified_claims"][0])
+    elif mutation == "agent_id":
+        memo["agent_id"] = "scout_01"
+    handoffs["memo"] = sign_action_envelope(
+        audit_lab, "synthesizer_01", "submit_memo", "emit:memo", task_id, memo
+    )
+    base = {
+        "specification_hash": spec["specification_hash"],
+        "contract_text": CLEAN_CONTRACT,
+        "verifier_agent_id": "verifier_01",
+        "synthesizer_agent_id": "synthesizer_01",
+    }
+    bad = await audit_lab.send(
+        f"tasks/{task_id}/execute",
+        "creator",
+        "execute_task",
+        task_id,
+        {**base, "signed_handoffs": handoffs},
+        409,
+    )
+    assert bad["error"]["code"] == "unverified_claim_in_memo"
+    assert (await client.get(f"tasks/{task_id}")).json()["status"] == "ASSIGNED"
+    assert (await client.get(f"tasks/{task_id}/executions")).json()["items"] == []
+    assert (await client.get("ledger/verify")).json()["valid"]
+    fresh = build_signed_handoffs(
+        audit_lab,
+        task_id,
+        CLEAN_CONTRACT,
+        "scout_01",
+        "backup_scout",
+        "verifier_01",
+        "synthesizer_01",
+        scenario="clean",
+    )
+    done = await audit_lab.send(
+        f"tasks/{task_id}/execute",
+        "creator",
+        "execute_task",
+        task_id,
+        {**base, "signed_handoffs": fresh},
+        201,
+    )
+    assert done["status"] == "COMPLETED"
+
+
+async def test_offline_verifier_denied(audit_lab, assigned_task, client):
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    audit_lab.now += 46000
+    for role in ("scout_01", "backup_scout", "synthesizer_01"):
+        await audit_lab.pulse(role)
+    assert (await client.get("agents/verifier_01/availability")).json()["availability"] == "OFFLINE"
+    payload = {
+        "specification_hash": spec["specification_hash"],
+        "contract_text": CLEAN_CONTRACT,
+        "verifier_agent_id": "verifier_01",
+        "synthesizer_agent_id": "synthesizer_01",
+    }
+    denied = await audit_lab.send(
+        f"tasks/{task_id}/execute", "creator", "execute_task", task_id, payload, 409
+    )
+    assert denied["error"]["code"] == "AGENT_OFFLINE"
+    assert (await client.get(f"tasks/{task_id}")).json()["status"] == "ASSIGNED"
+    await audit_lab.pulse("verifier_01")
+    result = await audit_lab.send(
+        f"tasks/{task_id}/execute", "creator", "execute_task", task_id, payload, 201
+    )
+    assert result["status"] == "COMPLETED"
+
+
+async def test_audit_owner_diversity(audit_lab, assigned_task, engine):
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    with transaction(engine, write=True) as db:
+        db.get_one(Agent, "verifier_01").owner_id = db.get_one(Agent, "scout_01").owner_id
+    payload = {
+        "specification_hash": spec["specification_hash"],
+        "contract_text": CLEAN_CONTRACT,
+        "verifier_agent_id": "verifier_01",
+        "synthesizer_agent_id": "synthesizer_01",
+    }
+    denied = await audit_lab.send(
+        f"tasks/{task_id}/execute", "creator", "execute_task", task_id, payload, 403
+    )
+    assert denied["error"]["code"] == "OWNER_CONFLICT"
+
+
+async def test_signed_bad_work_penalizes_attributable_worker(audit_lab, assigned_task, client):
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    before = (await client.get("agents/scout_01")).json()
+    handoffs = build_signed_handoffs(
+        audit_lab,
+        task_id,
+        CLEAN_CONTRACT,
+        "scout_01",
+        "backup_scout",
+        "verifier_01",
+        "synthesizer_01",
+        scenario="shifted_offset",
+    )
+    payload = {
+        "specification_hash": spec["specification_hash"],
+        "contract_text": CLEAN_CONTRACT,
+        "verifier_agent_id": "verifier_01",
+        "synthesizer_agent_id": "synthesizer_01",
+        "backup_agent_id": "backup_scout",
+        "scenario": "shifted_offset",
+        "signed_handoffs": handoffs,
+    }
+    result = await audit_lab.send(
+        f"tasks/{task_id}/execute", "creator", "execute_task", task_id, payload, 201
+    )
+    after = (await client.get("agents/scout_01")).json()
+    assert result["status"] == "COMPLETED" and result["retry_count"] == 1
+    assert after["reputation"] < before["reputation"]
+    assert after["stake_total"] < before["stake_total"] and after["stake_locked"] == 0
+    assert (await client.get("ledger/verify")).json()["valid"]
+    trace = (await client.get(f"trace/{task_id}?limit=100")).json()["items"]
+    assert (
+        sum(
+            e["event_type"] == "VERIFIED_WORK_DEFECT" and e["actor_id"] == "scout_01" for e in trace
+        )
+        == 1
+    )
+
+
+@pytest.mark.parametrize(
+    "role,mode,reason",
+    [
+        ("verifier_01", "zero_capacity", "CONCURRENCY_LIMIT"),
+        ("synthesizer_01", "draining", "AGENT_DRAINING"),
+        ("backup_scout", "same_owner", "OWNER_CONFLICT"),
+    ],
+)
+async def test_role_resource_and_owner_edges(audit_lab, assigned_task, engine, role, mode, reason):
+    from backend.services.registry import configure
+
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    with transaction(engine, write=True) as db:
+        if mode == "same_owner":
+            db.get_one(Agent, role).owner_id = db.get_one(Agent, "scout_01").owner_id
+        else:
+            configure(db, role, 0 if mode == "zero_capacity" else 2, mode == "draining")
+    payload = {
+        "specification_hash": spec["specification_hash"],
+        "contract_text": CLEAN_CONTRACT,
+        "verifier_agent_id": "verifier_01",
+        "synthesizer_agent_id": "synthesizer_01",
+        "backup_agent_id": "backup_scout",
+    }
+    response = await audit_lab.send(
+        f"tasks/{task_id}/execute",
+        "creator",
+        "execute_task",
+        task_id,
+        payload,
+        403 if mode == "same_owner" else 409,
+    )
+    assert response["error"]["code"] == reason
+
+
+async def test_autonomous_team_chooses_available_independent_partners(
+    audit_lab, assigned_task, client
+):
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    # Higher reputation but no heartbeat must not win discovery.
+    await audit_lab.register(
+        "offline_best_verifier", ["agent:heartbeat", "emit:verdicts"], 1.0, 500
+    )
+    team = (await client.get(f"tasks/{task_id}/team")).json()
+    assert team["verifier_agent_id"] == "verifier_01"
+    assert team["synthesizer_agent_id"] == "synthesizer_01"
+    handoffs = build_signed_handoffs(
+        audit_lab,
+        task_id,
+        CLEAN_CONTRACT,
+        team["scout_agent_id"],
+        team["backup_agent_id"],
+        team["verifier_agent_id"],
+        team["synthesizer_agent_id"],
+        scenario="clean",
+    )
+    payload = {
+        "specification_hash": spec["specification_hash"],
+        "contract_text": CLEAN_CONTRACT,
+        "signed_handoffs": handoffs,
+    }
+    executed = await audit_lab.send(
+        f"tasks/{task_id}/execute", "creator", "execute_task", task_id, payload, 201
+    )
+    assert executed["status"] == "COMPLETED"
+    assert all(
+        r["from_signature_reference"] and r["verdict_signature_reference"]
+        for r in executed["receipts"]
+    )
+    trace = (await client.get(f"trace/{task_id}?limit=100")).json()["items"]
+    assert "AUDIT_TEAM_DISCOVERED" in {e["event_type"] for e in trace}
+
+
+async def test_team_discovery_no_independent_pair_returns_explanation(
+    audit_lab, assigned_task, client, engine
+):
+    spec, _ = assigned_task
+    task_id = spec["task_id"]
+    with transaction(engine, write=True) as db:
+        db.get_one(Agent, "verifier_01").owner_id = db.get_one(Agent, "synthesizer_01").owner_id
+    response = await client.get(f"tasks/{task_id}/team")
+    assert response.status_code == 409 and response.json()["error"]["code"] == "no_eligible_team"

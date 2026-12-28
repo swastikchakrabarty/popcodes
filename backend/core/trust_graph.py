@@ -205,10 +205,10 @@ def compute_eigentrust(
         for aid in (seed_agents or [])
         if aid in verified_nodes and statuses.get(aid) not in {"QUARANTINED", "REVOKED"}
     ]
-    if not eligible_seeds:
+    if not eligible_seeds and seed_agents is None:
         eligible_seeds = sorted(verified_nodes)
     prior = [0.0] * n
-    seed_mass = 1.0 / len(eligible_seeds)
+    seed_mass = 1.0 / len(eligible_seeds) if eligible_seeds else 0.0
     for aid in eligible_seeds:
         prior[idx[aid]] = seed_mass
 

@@ -69,3 +69,15 @@ evidence across Phases 1–6.
 1. **On-chain smart contracts, wallets, or gas settlement**: Replaced by deterministic integer collateral accounting in ACID SQLite transactions (`0 <= stake_locked <= stake_total`).
 2. **Multi-node BFT consensus / distributed replication**: Replaced by single-node SQLite WAL + append-only SHA-256 hash chain triggers (`verify_chain()` from genesis).
 3. **Mandatory paid external cloud LLM APIs**: Replaced by offline-first deterministic clause verification (`DeterministicAdapter`) plus fail-closed optional local Ollama (`llama3.2` / `nomic-embed-text`).
+
+
+## Post-QA hardening: independently reproduced gaps
+
+- Initial AI-assisted implementation incorrectly compared only claim IDs in signed memos. Independent adversarial tests changed quotes, offsets, summaries, omissions, receipt references, and identity while retaining valid signatures. The server now compares the complete typed memo against the independently generated result; added mutation regressions.
+- Independent checks found unsigned receipt trust credit, repeat review credit, and stale participants. Require signed evidence, a minimum 100-unit stake for positive trust, unique verified review keys, explicit trusted anchors, participant liveness/capacity and independent owners. Preserve unsigned local simulation without trust credit.
+- A shifted signed claim triggered a retry but no consequence for the agent; now record a verified defect and bounded reputation/free-stake penalty. Do not attribute an unsigned simulation to a real signer.
+- Injected slow local adapter exposed missing runtime deadline and blocked freeze. A bounded worker with a monotonic deadline and authenticated pending-freeze signal cancels publication, rolls back incomplete evidence, and releases the writer transaction. Single-process cancellation is deliberate; late external computation may finish without committing results.
+
+- Rubric review exposed that the demo selected only the Scout autonomously; the verifier and synthesizer IDs were hardcoded. The signed multi-agent demo now derives them from deterministic independent-role pair discovery and revalidates selection before execution.
+
+- Independent semantic probe showed that a legitimate source quote could be paired with a false category and misleading narrative. Risk rules now ignore the untrusted category, verified memos replace model-written claim summaries with an evidence-only description, and absent known source risk flags trigger a bounded retry / refusal. This does not claim general legal-semantic completeness.

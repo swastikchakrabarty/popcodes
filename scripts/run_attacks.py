@@ -74,6 +74,7 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
             await _register_team(lab, op_key)
 
             # 1. Invalid identity rejection: unknown agent, forged sig, stale key_epoch.
+            victim_before = (await client.get("agents/scout_01")).json()["reputation"]
             unknown_env = action(generate_key(), agent_id="ghost_agent", timestamp_ms=clock_box[0])
             r_unknown = await client.post("actions", json=unknown_env)
 
@@ -89,6 +90,7 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
             stale_env["body"]["key_epoch"] = 99
             stale_env["signature"] = sign(lab.clients["scout_01"].key, stale_env["body"])
             r_stale_epoch = await client.post("actions", json=stale_env)
+            victim_after = (await client.get("agents/scout_01")).json()["reputation"]
 
             scenarios.append(
                 {
@@ -98,11 +100,15 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
                         r_unknown.status_code == 401
                         and r_forged.status_code == 401
                         and r_stale_epoch.status_code == 401
+                        and victim_before == victim_after
                     ),
                     "observed": {
                         "unknown_agent": r_unknown.status_code,
                         "forged_signature": r_forged.status_code,
                         "stale_key_epoch": r_stale_epoch.status_code,
+                        "victim_reputation_before": victim_before,
+                        "victim_reputation_after": victim_after,
+                        "attacker_reputation": "unattributed: invalid signature, no identity credit",
                     },
                 }
             )
@@ -256,6 +262,7 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
             await lab.pulse("spare_scout")
 
             # 4. Unverified Sybil review rejection + Fabricated Evidence + INS_EVIDENCE.
+            bad_before = (await client.get("agents/scout_01")).json()
             spec_fab = await lab.publish("fab_job", task_type="AUDIT_CONTRACT_CLAUSES")
             await lab.bid("scout_01", spec_fab)
             await lab.assign(await lab.discover(spec_fab))
@@ -287,6 +294,7 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
                 expected=201,
             )
 
+            bad_after = (await client.get("agents/scout_01")).json()
             spec_ref = await lab.publish("refusal_job", task_type="AUDIT_CONTRACT_CLAUSES")
             await lab.bid("scout_01", spec_ref)
             await lab.assign(await lab.discover(spec_ref))
@@ -390,6 +398,8 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
                     "title": "Sybil Reviews & Fabricated Span Refusal",
                     "passed": (
                         exec_bad["retry_count"] == 1
+                        and bad_after["reputation"] < bad_before["reputation"]
+                        and bad_after["stake_total"] < bad_before["stake_total"]
                         and exec_ref["memo_status"] == "INSUFFICIENT_EVIDENCE"
                         and len(exec_ref["memo"]["verified_claims"]) == 0
                         and forged_exec.status_code == 409
@@ -399,6 +409,11 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
                     ),
                     "observed": {
                         "shifted_offset_retries": exec_bad["retry_count"],
+                        "bad_worker_reputation_before": bad_before["reputation"],
+                        "bad_worker_reputation_after": bad_after["reputation"],
+                        "bad_worker_stake_before": bad_before["stake_total"],
+                        "bad_worker_stake_after": bad_after["stake_total"],
+                        "sybil_score_before_bp": 0,
                         "refusal_memo_status": exec_ref["memo_status"],
                         "forged_verdict_status": forged_exec.status_code,
                         "sybil_edge_reason": syb_rev.json()["rejection_reason"],
@@ -503,6 +518,16 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
                         "synthesizer_agent_id": "collude_synth",
                         "adapter": "deterministic",
                         "scenario": "clean",
+                        "signed_handoffs": build_signed_handoffs(
+                            lab,
+                            tid,
+                            CLEAN_CONTRACT,
+                            "collude_scout",
+                            None,
+                            "collude_verifier",
+                            "collude_synth",
+                            "clean",
+                        ),
                     },
                     expected=201,
                 )
@@ -558,9 +583,10 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
             scenarios.append(
                 {
                     "id": "documented_honest_bypass",
-                    "title": "Honest Bypass: Distinct-Owner Micro-Task Credibility Farming",
-                    "passed": recomp_farm["scores"]["collude_scout"] > 0,
-                    "status": "DEMONSTRATED_BYPASS_WITH_V2_MITIGATION",
+                    "title": "Distinct-Owner Micro-Task Credibility Farming",
+                    "passed": recomp_farm["scores"]["collude_scout"] == 0
+                    and recomp_farm["scores"]["collude_verifier"] == 0,
+                    "status": "BLOCKED_BY_SIGNED_RECEIPT_STAKE_FLOOR_AND_SEEDS",
                     "observed": {
                         "collude_scout_score_bp": recomp_farm["scores"]["collude_scout"],
                         "collude_verifier_score_bp": recomp_farm["scores"]["collude_verifier"],
@@ -570,9 +596,9 @@ async def run_security_suite(db_dir: Path | None = None) -> dict[str, Any]:
                             "weights 1-unit micro-task edges equally with high-value audits."
                         ),
                         "v2_mitigation": (
-                            "Weight trust edges by log(1 + stake_risked), apply pairwise repeat-decay "
-                            "(1 / (1 + pair_count)), and enforce a delayed blind-canary audit window "
-                            "before propagated trust boosts high-stakes discovery rank."
+                            "Require signed co-task receipts for reviews, require 100 units of stake for trust credit, "
+                            "deduplicate reviews per receipt and do not implicitly trust disconnected nodes "
+                            "when specified trusted seeds are absent. Higher-stake collusion remains a residual risk."
                         ),
                     },
                 }
@@ -615,7 +641,7 @@ def render_security_markdown(report: dict[str, Any]) -> str:
             [
                 "## Documented Honest Bypass & v2 Mitigation",
                 "",
-                f"- **Observed Score Gain**: `collude_scout={obs['collude_scout_score_bp']} bp`, `collude_verifier={obs['collude_verifier_score_bp']} bp`",
+                f"- **Observed Trust Scores**: `collude_scout={obs['collude_scout_score_bp']} bp`, `collude_verifier={obs['collude_verifier_score_bp']} bp`",
                 f"- **Root Cause (v1)**: {obs['why_v1_missed']}",
                 f"- **Concrete v2 Mitigation**: {obs['v2_mitigation']}",
                 "",

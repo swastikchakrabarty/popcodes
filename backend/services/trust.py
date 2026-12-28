@@ -13,6 +13,8 @@ from backend.core.trust_graph import TrustEdgeInput, compute_eigentrust
 from backend.database.models import (
     Agent,
     AgentGovernanceState,
+    Assignment,
+    Bid,
     Receipt,
     ReputationHistory,
     ReviewEdge,
@@ -29,11 +31,18 @@ from backend.schemas.governance import (
 from backend.schemas.market import Lifecycle
 from backend.services.receipts import verify_receipt
 
+# Only economically meaningful, independently signed handoffs can increase trust.
+MIN_TRUST_STAKE = 100
+
 
 def _find_verified_co_task_receipt(
     db: Session, task_id: str, reviewer_id: str, subject_id: str, receipt_id: str | None
 ) -> str | None:
     if reviewer_id == subject_id:
+        return None
+    assignment = db.get(Assignment, task_id)
+    bid = db.get(Bid, assignment.bid_id) if assignment is not None else None
+    if bid is None or bid.stake_offered < MIN_TRUST_STAKE:
         return None
     if receipt_id is not None:
         try:
@@ -41,7 +50,12 @@ def _find_verified_co_task_receipt(
         except Problem:
             return None
         pair = {view.from_agent, view.to_agent}
-        if view.task_id == task_id and pair == {reviewer_id, subject_id}:
+        if (
+            view.task_id == task_id
+            and pair == {reviewer_id, subject_id}
+            and view.from_signature_reference
+            and view.verdict_signature_reference
+        ):
             return view.receipt_id
         return None
 
@@ -53,7 +67,8 @@ def _find_verified_co_task_receipt(
             continue
         try:
             verified = verify_receipt(db, row.receipt_id)
-            return verified.receipt_id
+            if verified.from_signature_reference and verified.verdict_signature_reference:
+                return verified.receipt_id
         except Problem:
             continue
     return None
@@ -64,6 +79,17 @@ def submit_review(db: Session, reviewer: Agent, sub: ReviewSubmission, now: int)
     verified_rcpt = _find_verified_co_task_receipt(
         db, sub.task_id, reviewer.agent_id, subject.agent_id, sub.receipt_id
     )
+    # The signed-action write transaction serializes concurrent submissions.
+    existing = db.scalar(
+        select(ReviewEdge).filter_by(
+            task_id=sub.task_id,
+            reviewer_id=reviewer.agent_id,
+            subject_id=subject.agent_id,
+            receipt_id=verified_rcpt,
+        )
+    )
+    if existing is not None and verified_rcpt is not None:
+        raise Problem(409, "duplicate_review", "Receipt has already been reviewed by this pair")
     same_owner = reviewer.owner_id == subject.owner_id
     self_review = reviewer.agent_id == subject.agent_id
 
@@ -148,6 +174,7 @@ def recompute(
         db.scalars(select(ReviewEdge).order_by(ReviewEdge.created_at, ReviewEdge.edge_id))
     )
     edge_inputs: list[TrustEdgeInput] = []
+    seen: set[tuple[str, str, str, str]] = set()
     for e in stored_edges:
         rcpt_ok = False
         if e.receipt_id is not None:
@@ -157,6 +184,12 @@ def recompute(
                 )
                 is not None
             )
+        if rcpt_ok and e.receipt_id is not None:
+            key = (e.task_id, e.reviewer_id, e.subject_id, e.receipt_id)
+            if key in seen:
+                rcpt_ok = False
+            else:
+                seen.add(key)
         edge_inputs.append(
             TrustEdgeInput(
                 edge_id=e.edge_id,
@@ -177,6 +210,40 @@ def recompute(
         max_iterations=config.eigentrust_max_iterations,
         same_owner_penalty_bp=config.same_owner_trust_penalty_bp,
     )
+
+    # A recomputation cannot erase an operator or automatic bad-work penalty
+    # before fresh verified co-task feedback exists. Apply a bounded defect cap
+    # even when later feedback qualifies for trust recovery.
+    for agent in agents:
+        gov = db.get(AgentGovernanceState, agent.agent_id)
+        if gov is None or gov.defect_count == 0:
+            continue
+        cap_bp = max(0, 10000 - 1000 * gov.defect_count)
+        assessed = db.scalar(
+            select(ReputationHistory)
+            .filter_by(agent_id=agent.agent_id, reason="verified_bad_work")
+            .order_by(
+                ReputationHistory.recorded_at.desc(), ReputationHistory.ledger_sequence.desc()
+            )
+            .limit(1)
+        )
+        if assessed is not None:
+            # Recovery from a proven bad-work assessment needs an explicit
+            # rehabilitation policy; ordinary review propagation is insufficient.
+            cap_bp = min(cap_bp, reputation_points(assessed.new_reputation))
+        if gov.last_slashed_at is not None:
+            verified_ids = {edge.edge_id for edge in result.evaluated_edges if edge.verified}
+            new_feedback = any(
+                edge.edge_id in verified_ids
+                and edge.subject_id == agent.agent_id
+                and edge.created_at > gov.last_slashed_at
+                for edge in stored_edges
+            )
+            if not new_feedback:
+                cap_bp = min(cap_bp, reputation_points(agent.reputation))
+        score_bp = min(result.scores_bp[agent.agent_id], cap_bp)
+        result.scores_bp[agent.agent_id] = score_bp
+        result.scores[agent.agent_id] = score_bp / 10000.0
 
     run_id = uuid4().hex
     event = append(

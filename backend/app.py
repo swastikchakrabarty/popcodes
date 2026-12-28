@@ -24,6 +24,7 @@ from backend.config import Settings, now_ms
 from backend.database.session import make_engine
 from backend.exceptions import Problem
 from backend.schemas.responses import Failure
+from backend.services.execution_control import ExecutionControl
 
 
 def create_app(config: Settings | None = None, *, clock: Callable[[], int] = now_ms) -> FastAPI:
@@ -46,6 +47,7 @@ def create_app(config: Settings | None = None, *, clock: Callable[[], int] = now
     app.state.settings = settings
     app.state.clock = clock
     app.state.engine = engine
+    app.state.execution_control = ExecutionControl()
     app.add_middleware(Boundary)
     app.add_middleware(
         CORSMiddleware,

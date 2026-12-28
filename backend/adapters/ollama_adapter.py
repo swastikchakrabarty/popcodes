@@ -12,7 +12,7 @@ from backend.config import Settings
 from backend.core.canonical import digest
 from backend.core.dag import synthesize_memo as build_memo
 from backend.core.offsets import source_digest, validate_span
-from backend.core.policy import evaluate_claim_set
+from backend.core.policy import evaluate_claim_set, missing_source_policy_flags
 from backend.schemas.audit import Claim, ClaimSet, RiskMemo, ScenarioMode, VerdictSet
 
 
@@ -139,6 +139,7 @@ class OllamaAdapter:
             claim_set_hash=digest(claim_set.model_dump()),
             verdicts=verdicts,
             has_contradiction=has_contradiction,
+            missing_policy_flags=missing_source_policy_flags(contract_text, verdicts),
         )
 
     def synthesize_memo(
