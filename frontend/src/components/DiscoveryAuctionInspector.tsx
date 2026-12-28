@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Award, Scale } from "lucide-react";
+import { AlertCircle, Award, Scale, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Bar,
@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import { aegisApi, ApiError } from "@/lib/api";
-import type { BidView, Discovery, TaskSpec } from "@/lib/types";
+import type { BidView, Discovery, TaskSpec, TeamPlan } from "@/lib/types";
 import type { InspectorItem } from "./InspectorDrawer";
 import { shortHash, TaskStatusBadge } from "./StatusBadges";
 
@@ -33,6 +33,7 @@ export function DiscoveryAuctionInspector({
 }: DiscoveryAuctionInspectorProps) {
   const [selectedTaskId, setSelectedTaskId] = useState<string>("");
   const [ranking, setRanking] = useState<Discovery | null>(null);
+  const [teamPlan, setTeamPlan] = useState<TeamPlan | null>(null);
   const [bids, setBids] = useState<BidView[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +51,10 @@ export function DiscoveryAuctionInspector({
   useEffect(() => {
     const pool = visibleTasks.length > 0 ? visibleTasks : tasks;
     if (pool.length > 0 && !pool.some((t) => t.task_id === selectedTaskId)) {
-      const preferred = pool.find((t) => t.status !== "DRAFT") ?? pool[0];
+      const preferred =
+        pool.find((t) => t.task_id === "audit_p4") ??
+        pool.find((t) => t.status !== "DRAFT") ??
+        pool[0];
       setSelectedTaskId(preferred.task_id);
     }
   }, [tasks, visibleTasks, selectedTaskId]);
@@ -58,6 +62,7 @@ export function DiscoveryAuctionInspector({
   useEffect(() => {
     if (!connected || !selectedTaskId) {
       setRanking(null);
+      setTeamPlan(null);
       setBids([]);
       return;
     }
@@ -70,11 +75,13 @@ export function DiscoveryAuctionInspector({
         throw err;
       }),
       aegisApi.getTaskBids(selectedTaskId, 50, 0),
+      aegisApi.getTaskTeam(selectedTaskId).catch(() => null),
     ])
-      .then(([rankRes, bidPage]) => {
+      .then(([rankRes, bidPage, teamRes]) => {
         if (cancelled) return;
         setRanking(rankRes);
         setBids(bidPage.items);
+        setTeamPlan(teamRes);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -101,16 +108,16 @@ export function DiscoveryAuctionInspector({
   }));
 
   return (
-    <section className="aegis-glass space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(255,232,198,0.10)] pb-3">
+    <section className="aegis-bay space-y-5 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F6]/10 pb-3">
         <div>
-          <h2 className="font-display flex items-center gap-2 text-sm font-semibold text-[#e8e1dd]">
-            <Scale className="h-4 w-4 text-[#f5b971]" />
+          <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#EEF2F6]">
+            <Scale className="h-4 w-4 text-[#C7A978]" />
             Discovery Auction Inspector
           </h2>
-          <p className="text-xs text-[#9f8e7e]">
-            Deterministic integer basis-point scoring (0..10000 bp) with explainable rejections
-            and 5-level tie-breaking. Click any candidate row for breakdown details.
+          <p className="text-sm text-[#9AA4B2]">
+            Deterministic integer basis-point scoring (`0..10000 bp`), independent team role plan,
+            5-level tie-breaking, and machine-readable rejections.
           </p>
         </div>
 
@@ -118,7 +125,7 @@ export function DiscoveryAuctionInspector({
           aria-label="Select task for auction inspection"
           value={selectedTaskId}
           onChange={(e) => setSelectedTaskId(e.target.value)}
-          className="rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 px-3 py-1.5 font-mono text-xs text-[#e8e1dd]"
+          className="rounded-lg border border-[#C7A978]/35 bg-[#0B0D10] px-3 py-1.5 font-mono text-xs text-[#EEF2F6]"
         >
           {visibleTasks.length === 0 ? (
             <option value="">No matching tasks</option>
@@ -133,104 +140,121 @@ export function DiscoveryAuctionInspector({
       </div>
 
       {!connected ? (
-        <p className="rounded-xl border border-dashed border-[rgba(255,232,198,0.14)] bg-[#141210]/50 p-6 text-center text-xs text-[#9f8e7e]">
+        <p className="rounded border border-dashed border-[#EEF2F6]/15 bg-[#0B0D10] p-6 text-center text-sm text-[#9AA4B2]">
           Standby mode · Discovery Arena awaits backend uplink.
         </p>
       ) : error ? (
-        <p className="rounded-xl border border-[#f87171]/45 bg-[#3a1614]/60 p-3 font-mono text-xs text-[#fecaca]">
+        <p className="rounded border border-[#EF4444]/45 bg-[#93000A]/30 p-3 font-mono text-xs text-[#FFB4AB]">
           {error}
         </p>
       ) : loading ? (
-        <p className="p-4 text-xs text-[#9f8e7e]">Evaluating discovery snapshot...</p>
+        <p className="p-4 text-sm text-[#9AA4B2]">Evaluating discovery snapshot...</p>
       ) : !ranking ? (
-        <div className="rounded-xl border border-dashed border-[rgba(255,232,198,0.14)] p-4 text-xs text-[#9f8e7e]">
+        <div className="rounded border border-dashed border-[#EEF2F6]/15 p-4 text-sm text-[#9AA4B2]">
           <p>No discovery run recorded yet for task `{selectedTaskId || "—"}`.</p>
-          <p className="mt-1 font-mono text-[11px] text-[#9f8e7e]">
+          <p className="mt-1 font-mono text-xs text-[#9AA4B2]">
             Submitted bids currently on record: {bids.length}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="aegis-glass-subtle p-3.5">
-              <div className="flex items-center justify-between text-[11px] text-[#9f8e7e]">
+            <div className="aegis-well p-4">
+              <div className="flex items-center justify-between text-xs text-[#9AA4B2]">
                 <span>Selected Winner</span>
-                <Award className="h-3.5 w-3.5 text-[#34d399]" />
+                <Award className="h-4 w-4 text-[#34D399]" />
               </div>
               {ranking.selected_agent ? (
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[#34d399]">
+                <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-[#34D399]">
                   {ranking.selected_agent} ({ranking.selected_score} bp)
                 </p>
               ) : (
-                <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-semibold text-[#fbbf24]">
-                  <AlertCircle className="h-3.5 w-3.5" />
+                <p className="mt-1.5 flex items-center gap-1.5 font-mono text-sm font-semibold text-[#F59E0B]">
+                  <AlertCircle className="h-4 w-4" />
                   NO ELIGIBLE AGENT SELECTED
                 </p>
               )}
-              <p className="mt-1 font-mono text-[11px] text-[#9f8e7e]">
+              <p className="mt-1 font-mono text-xs text-[#9AA4B2]">
                 Policy: {ranking.ranking_policy_version}
               </p>
             </div>
 
-            <div className="aegis-glass-subtle p-3.5 font-mono text-xs">
-              <span className="text-[11px] text-[#9f8e7e]">Candidate Pool</span>
-              <p className="mt-1 tabular-nums text-[#e8e1dd]">
+            <div className="aegis-well p-4 font-mono text-xs">
+              <span className="text-[#9AA4B2]">Candidate Pool</span>
+              <p className="mt-1.5 text-base font-semibold tabular-nums text-[#EEF2F6]">
                 {ranking.eligible_candidate_count} eligible / {ranking.evaluated_candidate_count}{" "}
                 evaluated
               </p>
-              <p className="mt-1 text-[11px] text-[#9f8e7e]">
+              <p className="mt-1 text-[#9AA4B2]">
                 Decision Hash: {shortHash(ranking.decision_hash)}
               </p>
             </div>
 
-            <div className="aegis-glass-subtle p-3.5 text-xs">
-              <span className="font-mono text-[11px] text-[#9f8e7e]">Deterministic Tie-Break</span>
-              <p className="mt-1 text-[11px] text-[#d7c3b2]">
+            <div className="aegis-well p-4 text-xs">
+              <span className="font-mono text-[#9AA4B2]">Deterministic Tie-Break</span>
+              <p className="mt-1.5 text-sm text-[#EEF2F6]">
                 1. Total Score · 2. Effective Trust · 3. Capability Fit · 4. Lowest Workload · 5.
                 Lexicographical `agent_id`
               </p>
             </div>
           </div>
 
+          {teamPlan && (
+            <div className="aegis-well flex flex-wrap items-center justify-between gap-3 border-[#34D399]/30 p-3.5 font-mono text-xs">
+              <div className="flex items-center gap-2 text-[#34D399]">
+                <Users className="h-4 w-4" />
+                <span className="font-semibold">Autonomous Team Plan (`GET /team`)</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[#EEF2F6]">
+                <span>Scout: {teamPlan.scout_agent_id}</span>
+                <span>Verifier: {teamPlan.verifier_agent_id}</span>
+                <span>Synthesizer: {teamPlan.synthesizer_agent_id}</span>
+                {teamPlan.backup_agent_id && (
+                  <span className="text-[#F59E0B]">Backup: {teamPlan.backup_agent_id}</span>
+                )}
+              </div>
+            </div>
+          )}
+
           {chartData.length > 0 && (
-            <div className="aegis-glass-subtle h-64 w-full p-3.5">
-              <p className="mb-2 font-mono text-[11px] text-[#9f8e7e]">
+            <div className="aegis-well h-64 w-full p-3.5">
+              <p className="mb-2 font-mono text-xs text-[#9AA4B2]">
                 Eligible Candidate Component Breakdown (Basis Points)
               </p>
               <ResponsiveContainer width="100%" height="88%">
                 <BarChart data={chartData}>
-                  <CartesianGrid stroke="rgba(255,232,198,0.08)" strokeDasharray="3 3" />
-                  <XAxis dataKey="agent_id" stroke="#9f8e7e" fontSize={11} />
-                  <YAxis domain={[0, 10000]} stroke="#9f8e7e" fontSize={11} />
+                  <CartesianGrid stroke="rgba(238,242,246,0.08)" strokeDasharray="3 3" />
+                  <XAxis dataKey="agent_id" stroke="#9AA4B2" fontSize={12} />
+                  <YAxis domain={[0, 10000]} stroke="#9AA4B2" fontSize={12} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#1d1b19",
-                      borderColor: "rgba(255,232,198,0.16)",
+                      backgroundColor: "#171B20",
+                      borderColor: "rgba(199,169,120,0.35)",
                       fontSize: "12px",
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: "11px" }} />
-                  <Bar dataKey="Total" fill="#f5b971" />
-                  <Bar dataKey="Trust" fill="#34d399" />
-                  <Bar dataKey="Stake" fill="#fbbf24" />
+                  <Legend wrapperStyle={{ fontSize: "12px" }} />
+                  <Bar dataKey="Total" fill="#C7A978" />
+                  <Bar dataKey="Trust" fill="#34D399" />
+                  <Bar dataKey="Stake" fill="#F59E0B" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="aegis-glass-subtle p-3.5">
-              <h3 className="font-mono text-xs font-semibold text-[#34d399]">
+            <div className="aegis-well p-4">
+              <h3 className="font-mono text-xs font-semibold text-[#34D399]">
                 Ranked Candidates &amp; Alternates ({ranking.ranked_candidates.length})
               </h3>
               {ranking.ranked_candidates.length === 0 ? (
-                <p className="mt-2 text-xs text-[#fbbf24]">
+                <p className="mt-2 text-sm text-[#F59E0B]">
                   All evaluated candidates failed eligibility requirements.
                 </p>
               ) : (
                 <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-left font-mono text-[11px]">
-                    <thead className="border-b border-[rgba(255,232,198,0.10)] text-[#9f8e7e]">
+                  <table className="w-full text-left font-mono text-xs">
+                    <thead className="border-b border-[#EEF2F6]/10 text-[#9AA4B2]">
                       <tr>
                         <th className="py-1.5 pr-2">Rank</th>
                         <th className="py-1.5 pr-2">Agent</th>
@@ -239,7 +263,7 @@ export function DiscoveryAuctionInspector({
                         <th className="py-1.5">Load</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[rgba(255,232,198,0.07)] text-[#e8e1dd]">
+                    <tbody className="divide-y divide-[#EEF2F6]/8 text-[#EEF2F6]">
                       {ranking.ranked_candidates.map((cand, idx) => (
                         <tr
                           key={cand.agent_id}
@@ -250,23 +274,23 @@ export function DiscoveryAuctionInspector({
                               taskId: selectedTaskId,
                             })
                           }
-                          className="cursor-pointer transition-colors hover:bg-[#1d1b19]"
+                          className="cursor-pointer transition-colors hover:bg-[#1F242B]"
                         >
-                          <td className="py-1.5 pr-2">
+                          <td className="py-2 pr-2">
                             {idx === 0 ? (
-                              <span className="text-[#34d399]">#1 WINNER</span>
+                              <span className="text-[#34D399]">#1 WINNER</span>
                             ) : (
                               `#${idx + 1} ALT`
                             )}
                           </td>
-                          <td className="py-1.5 pr-2 font-semibold">{cand.agent_id}</td>
-                          <td className="py-1.5 pr-2 tabular-nums text-[#f5b971]">
+                          <td className="py-2 pr-2 font-semibold">{cand.agent_id}</td>
+                          <td className="py-2 pr-2 tabular-nums text-[#E4C491]">
                             {cand.score} bp
                           </td>
-                          <td className="py-1.5 pr-2 tabular-nums">
+                          <td className="py-2 pr-2 tabular-nums">
                             {cand.components.effective_trust} bp
                           </td>
-                          <td className="py-1.5 tabular-nums">{cand.workload}</td>
+                          <td className="py-2 tabular-nums">{cand.workload}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -275,12 +299,12 @@ export function DiscoveryAuctionInspector({
               )}
             </div>
 
-            <div className="aegis-glass-subtle p-3.5">
-              <h3 className="font-mono text-xs font-semibold text-[#f87171]">
+            <div className="aegis-well p-4">
+              <h3 className="font-mono text-xs font-semibold text-[#EF4444]">
                 Rejected Candidates (`why_rejected`) ({ranking.rejected_candidates.length})
               </h3>
               {ranking.rejected_candidates.length === 0 ? (
-                <p className="mt-2 text-xs text-[#9f8e7e]">Zero candidates rejected.</p>
+                <p className="mt-2 text-sm text-[#9AA4B2]">Zero candidates rejected.</p>
               ) : (
                 <div className="mt-2 space-y-2">
                   {ranking.rejected_candidates.map((rej) => (
@@ -294,14 +318,14 @@ export function DiscoveryAuctionInspector({
                           taskId: selectedTaskId,
                         })
                       }
-                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-[rgba(255,232,198,0.08)] bg-[#0b0a09]/80 px-2.5 py-1.5 text-left font-mono text-[11px] transition hover:border-[#f87171]/50"
+                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded border border-[#EEF2F6]/10 bg-[#171B20] px-3 py-2 text-left font-mono text-xs transition hover:border-[#EF4444]/50"
                     >
-                      <span className="text-[#e8e1dd]">{rej.agent_id}</span>
+                      <span className="text-[#EEF2F6]">{rej.agent_id}</span>
                       <div className="flex flex-wrap gap-1">
                         {rej.rejection_reasons.map((reason) => (
                           <span
                             key={reason}
-                            className="rounded-full border border-[#f87171]/45 bg-[#93000a]/30 px-2 py-0.5 text-[10px] text-[#fecaca]"
+                            className="rounded border border-[#EF4444]/45 bg-[#93000A]/30 px-2 py-0.5 text-xs text-[#FFB4AB]"
                           >
                             {reason}
                           </span>
@@ -315,31 +339,31 @@ export function DiscoveryAuctionInspector({
           </div>
 
           {bids.length > 0 && (
-            <div className="aegis-glass-subtle p-3.5">
-              <h3 className="font-mono text-xs font-semibold text-[#d7c3b2]">
+            <div className="aegis-well p-4">
+              <h3 className="font-mono text-xs font-semibold text-[#9AA4B2]">
                 Submitted Bids ({bids.length})
               </h3>
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-left font-mono text-[11px]">
-                  <thead className="border-b border-[rgba(255,232,198,0.10)] text-[#9f8e7e]">
+                <table className="w-full text-left font-mono text-xs">
+                  <thead className="border-b border-[#EEF2F6]/10 text-[#9AA4B2]">
                     <tr>
-                      <th className="py-1 pr-2">Bid ID</th>
-                      <th className="py-1 pr-2">Agent</th>
-                      <th className="py-1 pr-2">Status</th>
-                      <th className="py-1 pr-2">Stake Offered</th>
-                      <th className="py-1">Sig Ref</th>
+                      <th className="py-1.5 pr-2">Bid ID</th>
+                      <th className="py-1.5 pr-2">Agent</th>
+                      <th className="py-1.5 pr-2">Status</th>
+                      <th className="py-1.5 pr-2">Stake Offered</th>
+                      <th className="py-1.5">Sig Ref</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[rgba(255,232,198,0.07)] text-[#e8e1dd]">
+                  <tbody className="divide-y divide-[#EEF2F6]/8 text-[#EEF2F6]">
                     {bids.map((b) => (
                       <tr key={b.bid_id}>
-                        <td className="py-1 pr-2">{shortHash(b.bid_id)}</td>
-                        <td className="py-1 pr-2">{b.agent_id}</td>
-                        <td className="py-1 pr-2">
+                        <td className="py-1.5 pr-2">{shortHash(b.bid_id)}</td>
+                        <td className="py-1.5 pr-2">{b.agent_id}</td>
+                        <td className="py-1.5 pr-2">
                           <TaskStatusBadge status={b.status} />
                         </td>
-                        <td className="py-1 pr-2 tabular-nums">{b.stake_offered}</td>
-                        <td className="py-1 text-[#9f8e7e]">{shortHash(b.signature_reference)}</td>
+                        <td className="py-1.5 pr-2 tabular-nums">{b.stake_offered}</td>
+                        <td className="py-1.5 text-[#9AA4B2]">{shortHash(b.signature_reference)}</td>
                       </tr>
                     ))}
                   </tbody>

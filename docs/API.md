@@ -64,6 +64,7 @@ Every response includes a server-generated `X-Request-ID` header.
 | POST | `/api/v1/tasks/{task_id}/execute` | 201 | Execute 3-agent contract audit DAG (`action="execute_task"`) |
 | GET | `/api/v1/executions/{execution_id}` | 200 | Inspect persisted execution, steps, artifacts, memo, and verified receipts |
 | GET | `/api/v1/executions/{execution_id}/artifacts` | 200 | Decode structured `ClaimSet`, `VerdictSet`, and `RiskMemo` payloads in step order |
+| GET | `/api/v1/tasks/{task_id}/team` | 200 | Rank eligible independent `Verifier` and `Synthesizer` roles (`TeamPlan`) |
 | GET | `/api/v1/tasks/{task_id}/executions` | 200 | Paginated audit executions for `task_id` |
 | GET | `/api/v1/receipts/{receipt_id}` | 200 | Cryptographically verify & return signed co-task `TaskReceiptView` |
 

@@ -1,58 +1,54 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
-/* Stitch MCP Design System: assets/10206441810832210129 ("AegisMesh Warm Obsidian & Champagne Amber Glass") */
+/* Stitch MCP Design System: assets/1197325173084267921 ("AegisMesh Champagne Gold Hardware & Obsidian Instrument") */
 :root {
   color-scheme: dark;
-  --stitch-surface-lowest: #100e0c;
-  --stitch-background: #151311;
-  --stitch-surface-low: #1d1b19;
-  --stitch-surface: #211f1d;
-  --stitch-surface-high: #2c2927;
-  --stitch-surface-highest: #373432;
-  --stitch-outline-variant: #524438;
-  --stitch-outline: #9f8e7e;
-  --stitch-on-surface: #e8e1dd;
-  --stitch-on-surface-variant: #d7c3b2;
-  --stitch-primary: #f7bb73;
-  --stitch-primary-container: #ce9752;
-  --stitch-primary-fixed: #ffddb8;
+  --stitch-surface-lowest: #0c0e11;
+  --stitch-background: #111317;
+  --stitch-surface-low: #1a1c1f;
+  --stitch-surface: #1e2023;
+  --stitch-surface-high: #282a2d;
+  --stitch-surface-highest: #333538;
+  --stitch-primary: #e4c491;
+  --stitch-primary-container: #c7a978;
+  --stitch-primary-fixed: #ffdea9;
   --stitch-secondary: #45dfa4;
-  --stitch-tertiary: #f9bd22;
+  --stitch-tertiary: #ffbc66;
   --stitch-error: #ffb4ab;
   --stitch-error-container: #93000a;
+  --stitch-outline-variant: #4d463b;
 
-  /* Semantic Showcase Palette */
-  --aegis-ground-start: #0b0a09;
-  --aegis-ground-end: #141210;
-  --aegis-amber: #f5b971;
-  --aegis-amber-deep: #d99242;
-  --aegis-jade: #34d399;
-  --aegis-honey: #fbbf24;
-  --aegis-rose: #f87171;
-  --aegis-glass-bg: rgba(28, 25, 22, 0.56);
-  --aegis-glass-elevated: rgba(36, 32, 28, 0.72);
-  --aegis-glass-border: rgba(255, 232, 198, 0.10);
-  --aegis-glass-specular: rgba(255, 238, 214, 0.12);
-  --aegis-radius-default: 14px;
+  /* Hardware Security Instrument Tokens */
+  --chassis-gold: #c7a978;
+  --chassis-highlight: #e4c491;
+  --bg-ground: #0b0d10;
+  --bg-bay: #171b20;
+  --bg-elevated: #1f242b;
+  --text-primary: #eef2f6;
+  --text-secondary: #9aa4b2;
+  --border-chassis: rgba(199, 169, 120, 0.24);
+  --border-bay: rgba(238, 242, 246, 0.08);
+  --status-jade: #34d399;
+  --status-honey: #f59e0b;
+  --status-coral: #ef4444;
 
-  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-body: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Inter", "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html,
 body {
   min-height: 100%;
-  background-color: var(--aegis-ground-start);
+  background-color: var(--bg-ground);
   background-image:
-    radial-gradient(ellipse 68% 54% at 14% 8%, rgba(217, 119, 6, 0.12), transparent 62%),
-    radial-gradient(ellipse 56% 48% at 86% 18%, rgba(194, 65, 12, 0.10), transparent 60%),
-    radial-gradient(ellipse 60% 44% at 52% 94%, rgba(5, 150, 105, 0.08), transparent 64%),
-    linear-gradient(180deg, var(--aegis-ground-start) 0%, var(--aegis-ground-end) 100%);
-  background-attachment: fixed;
-  color: var(--stitch-on-surface);
+    radial-gradient(ellipse 58% 42% at 50% 0%, rgba(199, 169, 120, 0.07), transparent 68%),
+    linear-gradient(180deg, #0b0d10 0%, #101318 100%);
+  color: var(--text-primary);
   font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -74,53 +70,84 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
-.aegis-glass,
-.aegis-panel {
-  background-color: var(--aegis-glass-bg);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border: 1px solid var(--aegis-glass-border);
-  border-radius: var(--aegis-radius-default);
-  box-shadow:
-    inset 0 1px 0 var(--aegis-glass-specular),
-    0 18px 40px -18px rgba(0, 0, 0, 0.6);
-}
-
-.aegis-glass-elevated,
-.aegis-panel-elevated {
-  background-color: var(--aegis-glass-elevated);
-  backdrop-filter: blur(26px) saturate(145%);
-  -webkit-backdrop-filter: blur(26px) saturate(145%);
-  border: 1px solid rgba(255, 232, 198, 0.14);
-  border-radius: var(--aegis-radius-default);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 238, 214, 0.16),
-    0 24px 48px -18px rgba(0, 0, 0, 0.7);
-}
-
-.aegis-glass-subtle {
-  background-color: rgba(20, 18, 16, 0.65);
-  border: 1px solid rgba(255, 232, 198, 0.08);
+/* Brushed Champagne-Gold Metallic Hardware Bezel enclosing Deep Charcoal Bays */
+.aegis-chassis {
+  background: linear-gradient(180deg, rgba(31, 36, 43, 0.88) 0%, rgba(23, 27, 32, 0.94) 100%);
+  border: 1px solid var(--border-chassis);
   border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 222, 169, 0.12),
+    0 12px 30px -16px rgba(0, 0, 0, 0.85);
 }
 
-/* Warm Smoked Obsidian Scrollbars */
+.aegis-bay {
+  background-color: var(--bg-bay);
+  border: 1px solid var(--border-chassis);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 222, 169, 0.08),
+    0 10px 24px -14px rgba(0, 0, 0, 0.75);
+}
+
+.aegis-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid rgba(199, 169, 120, 0.30);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 222, 169, 0.14),
+    0 18px 36px -14px rgba(0, 0, 0, 0.85);
+}
+
+.aegis-well {
+  background-color: #0b0d10;
+  border: 1px solid var(--border-bay);
+  border-radius: 8px;
+}
+
+/* WCAG visible champagne-brass keyboard focus rings */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--chassis-highlight);
+  outline-offset: 2px;
+}
+
+/* Matte shimmer skeleton for loading bays */
+@keyframes aegis-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.aegis-skeleton {
+  background: linear-gradient(90deg, #171b20 25%, #232830 50%, #171b20 75%);
+  background-size: 200% 100%;
+  animation: aegis-shimmer 1.8s infinite linear;
+  border-radius: 6px;
+}
+
+/* Instrument scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0a09;
+  background: #0b0d10;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #373432;
+  background: #2c313a;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #524438;
+  background: #c7a978;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,6 +158,9 @@ pre,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .aegis-skeleton {
+    animation: none;
   }
 }
 

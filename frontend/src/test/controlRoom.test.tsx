@@ -611,12 +611,12 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
       updated_at: 1_800_000_000_000,
     });
     vi.spyOn(aegisApi, "getLedgerHead").mockResolvedValue({
-      sequence_number: 22,
+      sequence_number: 180,
       event_hash: "a".repeat(64),
     });
     vi.spyOn(aegisApi, "verifyLedger").mockResolvedValue({
       valid: true,
-      verified_count: 22,
+      verified_count: 180,
       first_invalid: null,
     });
     vi.spyOn(aegisApi, "searchAgents").mockResolvedValue({
@@ -631,10 +631,10 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
       offset: 0,
       has_more: false,
     });
-    vi.spyOn(aegisApi, "getLedgerEvents").mockResolvedValue({
+    const eventsSpy = vi.spyOn(aegisApi, "getLedgerEvents").mockResolvedValue({
       items: [],
-      limit: 50,
-      offset: 0,
+      limit: 100,
+      offset: 80,
       has_more: false,
     });
     vi.spyOn(aegisApi, "getAgent").mockImplementation(async (agentId) => ({
@@ -693,8 +693,9 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
     render(<ControlRoomApp />);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Inspect verifier_01 details/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /View details verifier_01/i })).toBeInTheDocument();
     });
+    expect(eventsSpy).toHaveBeenCalledWith(100, 80);
 
     const railBtn = screen.getByRole("button", { name: /Collapse navigation rail/i });
     expect(railBtn).toHaveAttribute("aria-expanded", "true");
@@ -706,10 +707,10 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
 
     const searchInput = screen.getByRole("searchbox", { name: /Global command search/i });
     fireEvent.change(searchInput, { target: { value: "verifier_01" } });
-    expect(screen.queryByRole("button", { name: /Inspect scout_01 details/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Inspect verifier_01 details/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /View details scout_01/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /View details verifier_01/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Inspect verifier_01 details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /View details verifier_01/i }));
     await waitFor(() => {
       expect(screen.getByTestId("inspector-drawer")).toBeInTheDocument();
     });
@@ -720,17 +721,32 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
       expect(screen.queryByTestId("inspector-drawer")).not.toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole("tab", { name: /Agent Registry/i }));
     const miniToggle = screen.getByRole("button", { name: /Mini 3D: Off/i });
     fireEvent.click(miniToggle);
     expect(screen.getByRole("button", { name: /Mini 3D: On/i })).toBeInTheDocument();
 
+    vi.spyOn(aegisApi, "listTaskExecutions").mockResolvedValue({
+      items: [],
+      limit: 25,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "getExecutionArtifacts").mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: /New Contract Audit/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Signed Contract Submission Console/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Sign & Submit Envelope/i })).toBeInTheDocument();
     });
+    await waitFor(() => {
+      expect(screen.getByText(/No multi-agent execution runs recorded yet/i)).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: /Submission action mode/i }), {
+      target: { value: "execute_task" },
+    });
+    expect(screen.getByText(/Autonomous Team Discovery/i)).toBeInTheDocument();
   });
 
-  it("renders 2D isometric diorama fallback with clickable stations in offline standby mode", () => {
+  it("renders 2D hardware schematic fallback with clickable bays in offline standby mode", () => {
     const onSelect = vi.fn();
     render(
       <AegisMeshWorld3D
@@ -739,7 +755,7 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
         agents={[makeListing("scout_01")]}
         tasks={[makeTask("audit_1")]}
         events={[]}
-        ledgerHead={{ sequence_number: 12, event_hash: "a".repeat(64) }}
+        ledgerHead={{ sequence_number: 180, event_hash: "a".repeat(64) }}
         onSelectStation={onSelect}
       />,
     );
@@ -747,9 +763,9 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
     expect(screen.getByTestId("aegis-world-fallback")).toBeInTheDocument();
     expect(screen.getByTestId("world-uplink-pill")).toHaveTextContent(/Uplink: Offline/i);
 
-    fireEvent.click(screen.getByRole("button", { name: /Discovery Arena/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Discovery\b/i }));
     expect(onSelect).toHaveBeenCalledWith("auctions");
-    fireEvent.click(screen.getByRole("button", { name: /Hash-Chained Ledger/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ledger\b/i }));
     expect(onSelect).toHaveBeenCalledWith("replay");
   });
 });

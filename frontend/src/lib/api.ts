@@ -24,6 +24,7 @@ import type {
   TaskSpec,
   TaskState,
   TaskType,
+  TeamPlan,
   TrustAgentView,
   TrustRecomputeView,
   Verification,
@@ -163,6 +164,7 @@ export const aegisApi = {
   getTaskBids: (taskId: string, limit = 50, offset = 0) =>
     requestJson<Page<BidView>>(`/api/v1/tasks/${taskId}/bids${buildQuery({ limit, offset })}`),
   getTaskRanking: (taskId: string) => requestJson<Discovery>(`/api/v1/tasks/${taskId}/ranking`),
+  getTaskTeam: (taskId: string) => requestJson<TeamPlan>(`/api/v1/tasks/${taskId}/team`),
 
   listTaskExecutions: (taskId: string, limit = 25, offset = 0) =>
     requestJson<Page<ExecutionView>>(

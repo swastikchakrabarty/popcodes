@@ -34,7 +34,7 @@ export function detectWebGLSupport(): boolean {
 export function AegisCoreFallback({
   frozen = false,
   connected = true,
-  reason = "Static vector shield",
+  reason = "Static hardware shield",
   size = "sm",
 }: {
   frozen?: boolean;
@@ -42,15 +42,15 @@ export function AegisCoreFallback({
   reason?: string;
   size?: "sm" | "md";
 }) {
-  const dim = size === "md" ? 60 : 42;
-  const strokePrimary = frozen ? "#f87171" : connected ? "#f5b971" : "#d99242";
-  const strokeSecondary = frozen ? "#fbbf24" : connected ? "#34d399" : "#9f8e7e";
+  const dim = size === "md" ? 58 : 42;
+  const chassisGold = frozen ? "#EF4444" : "#C7A978";
+  const statusLed = frozen ? "#EF4444" : connected ? "#34D399" : "#F59E0B";
   return (
     <div
       data-testid="aegis-core-fallback"
       aria-label={`Aegis Core emblem fallback (${reason})`}
-      title={`AegisMesh Trust Core (${reason})`}
-      className="relative flex shrink-0 items-center justify-center rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 shadow-inner"
+      title={`AegisMesh Instrument Crest (${reason})`}
+      className="relative flex shrink-0 items-center justify-center rounded-lg border border-[#C7A978]/35 bg-[#0B0D10]"
       style={{ width: dim, height: dim }}
     >
       <svg
@@ -60,31 +60,23 @@ export function AegisCoreFallback({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <polygon
-          points="24,4 41,14 41,34 24,44 7,34 7,14"
-          stroke={strokePrimary}
+        <rect
+          x="5"
+          y="7"
+          width="38"
+          height="34"
+          rx="5"
+          fill="#171B20"
+          stroke={chassisGold}
           strokeWidth="1.75"
-          fill="#1d1b19"
         />
-        <ellipse
-          cx="24"
-          cy="24"
-          rx="16"
-          ry="7.5"
-          transform="rotate(-28 24 24)"
-          stroke={strokeSecondary}
-          strokeWidth="1.25"
-          strokeOpacity="0.85"
-        />
-        <polygon
-          points="24,13 33,24 24,35 15,24"
-          fill={strokePrimary}
-          fillOpacity="0.24"
-          stroke={strokePrimary}
-          strokeWidth="1.5"
-        />
-        <circle cx="37" cy="17" r="2.2" fill={strokeSecondary} />
-        <circle cx="11" cy="31" r="2.2" fill={strokeSecondary} />
+        {/* 3 Vertical Agent Blades: Scout | Verifier | Synthesizer */}
+        <rect x="11" y="14" width="6" height="20" rx="1.5" fill="#0B0D10" stroke={chassisGold} strokeWidth="1" />
+        <rect x="21" y="12" width="6" height="22" rx="1.5" fill="#0B0D10" stroke={chassisGold} strokeWidth="1" />
+        <rect x="31" y="14" width="6" height="20" rx="1.5" fill="#0B0D10" stroke={chassisGold} strokeWidth="1" />
+        <rect x="13" y="17" width="2" height="12" rx="1" fill="#C7A978" />
+        <rect x="23" y="15" width="2" height="15" rx="1" fill={statusLed} />
+        <rect x="33" y="17" width="2" height="12" rx="1" fill="#C7A978" />
       </svg>
     </div>
   );
@@ -109,7 +101,7 @@ export class AegisCoreErrorBoundary extends Component<ErrorBoundaryProps, ErrorB
   }
 
   componentDidCatch() {
-    // Graceful degradation handled cleanly via static fallback UI.
+    // Recover seamlessly with vector hardware crest.
   }
 
   render() {
@@ -137,7 +129,7 @@ function AegisCoreWebGLCanvas({
   const [contextLost, setContextLost] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const dim = size === "md" ? 60 : 42;
+  const dim = size === "md" ? 58 : 42;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -154,18 +146,19 @@ function AegisCoreWebGLCanvas({
     let loadedGroup: THREE.Object3D | null = null;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
-    camera.position.set(0, 0.18, 4.2);
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
+    camera.position.set(0.3, 1.8, 3.6);
+    camera.lookAt(0, 0.05, 0);
 
-    const ambient = new THREE.AmbientLight(0xffddb8, 1.05);
+    const ambient = new THREE.AmbientLight(0xeef2f6, 1.1);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(frozen ? 0xf87171 : 0xf5b971, 2.4);
-    keyLight.position.set(3.2, 4.0, 4.5);
+    const keyLight = new THREE.DirectionalLight(frozen ? 0xef4444 : 0xe4c491, 2.6);
+    keyLight.position.set(3.2, 4.2, 4.0);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(connected && !frozen ? 0x34d399 : 0xfbbf24, 1.7, 12);
-    rimLight.position.set(-2.6, -2.2, 2.4);
+    const rimLight = new THREE.PointLight(connected && !frozen ? 0x34d399 : 0xf59e0b, 1.4, 10);
+    rimLight.position.set(-2.4, -1.6, 2.4);
     scene.add(rimLight);
 
     try {
@@ -185,7 +178,7 @@ function AegisCoreWebGLCanvas({
     const dom = renderer.domElement;
     dom.style.width = `${dim}px`;
     dom.style.height = `${dim}px`;
-    dom.setAttribute("aria-label", "AegisMesh 3D Citadel Emblem");
+    dom.setAttribute("aria-label", "AegisMesh 3D Cartridge Emblem");
     container.innerHTML = "";
     container.appendChild(dom);
 
@@ -206,19 +199,17 @@ function AegisCoreWebGLCanvas({
       (gltf) => {
         if (disposed) return;
         loadedGroup = gltf.scene;
-        loadedGroup.rotation.set(0.28, -0.35, 0.05);
+        loadedGroup.rotation.set(0.15, -0.35, 0);
         scene.add(loadedGroup);
         renderer?.render(scene, camera);
 
         if (!prefersReducedMotion) {
-          let last = performance.now();
+          const start = performance.now();
           const tick = (now: number) => {
             if (disposed || contextLost) return;
-            const dt = Math.min(0.05, (now - last) / 1000);
-            last = now;
+            const t = (now - start) * 0.001;
             if (loadedGroup) {
-              loadedGroup.rotation.y += dt * (frozen ? 0.18 : 0.48);
-              loadedGroup.rotation.x = 0.26 + Math.sin(now * 0.0011) * 0.05;
+              loadedGroup.rotation.y = Math.sin(t * 0.7) * 0.38 - 0.15;
             }
             renderer?.render(scene, camera);
             rafId = requestAnimationFrame(tick);
@@ -270,7 +261,7 @@ function AegisCoreWebGLCanvas({
     <div
       ref={containerRef}
       data-testid="aegis-core-webgl"
-      className={`relative shrink-0 overflow-hidden rounded-xl border border-[rgba(255,232,198,0.14)] bg-[#141210]/85 ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-lg border border-[#C7A978]/35 bg-[#0B0D10] ${className}`}
       style={{ width: dim, height: dim }}
     />
   );

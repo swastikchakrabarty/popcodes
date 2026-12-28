@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Database, GitBranch, Scale, Shield, Wifi, WifiOff } from "lucide-react";
+import { Cpu, Database, GitBranch, Layers, Scale, Shield, Wifi, WifiOff } from "lucide-react";
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -27,32 +27,32 @@ export interface AegisMeshWorld3DProps {
 const STATION_META: {
   id: DioramaStationId;
   label: string;
-  subtitle: string;
+  baySubtitle: string;
   pos: [number, number, number];
 }[] = [
   {
     id: "registry",
-    label: "Registry Vault",
-    subtitle: "Agent Identities & Leases",
-    pos: [-3.2, 0.0, -2.35],
+    label: "Registry",
+    baySubtitle: "Agent Identities",
+    pos: [-3.35, 0.0, -2.25],
   },
   {
     id: "auctions",
-    label: "Discovery Arena",
-    subtitle: "Ranked Auctions & Bids",
-    pos: [3.2, 0.0, -2.35],
+    label: "Discovery",
+    baySubtitle: "Ranked Bids",
+    pos: [3.35, 0.0, -2.25],
   },
   {
     id: "executions",
-    label: "Audit DAG Bridge",
-    subtitle: "Scout -> Verifier -> Memo",
-    pos: [-3.2, 0.0, 2.35],
+    label: "Audit",
+    baySubtitle: "Scout -> Synth",
+    pos: [-3.35, 0.0, 2.25],
   },
   {
     id: "replay",
-    label: "Hash-Chained Ledger",
-    subtitle: "Tamper-Evident Blocks",
-    pos: [3.2, 0.0, 2.35],
+    label: "Ledger",
+    baySubtitle: "Hash Modules",
+    pos: [3.35, 0.0, 2.25],
   },
 ];
 
@@ -63,8 +63,8 @@ function createSoftShadowTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (ctx) {
     const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-    grad.addColorStop(0, "rgba(0, 0, 0, 0.52)");
-    grad.addColorStop(0.55, "rgba(0, 0, 0, 0.18)");
+    grad.addColorStop(0, "rgba(0, 0, 0, 0.65)");
+    grad.addColorStop(0.55, "rgba(0, 0, 0, 0.22)");
     grad.addColorStop(1, "rgba(0, 0, 0, 0.0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
@@ -83,181 +83,202 @@ export function AegisWorld2DFallback({
   ledgerHead,
   onSelectStation,
   compact = false,
-  reason = "2D Isometric Fallback",
-}: AegisMeshWorld3DProps & { reason?: string }) {
-  const quarantinedOrFailed =
+  modeToggle,
+  reason = "2D Schematic Mode",
+}: AegisMeshWorld3DProps & { modeToggle?: ReactNode; reason?: string }) {
+  const hasQuarantineOrFailure =
     frozen ||
     agents.some((a) => a.status === "QUARANTINED" || a.status === "REVOKED") ||
     tasks.some((t) => t.status === "FAILED");
 
-  const ringStroke = frozen ? "#f87171" : connected ? "#f5b971" : "#d99242";
-  const jadeStroke = quarantinedOrFailed ? "#fbbf24" : "#34d399";
+  const brassStroke = frozen ? "#EF4444" : "#C7A978";
+  const jadeStroke = hasQuarantineOrFailure ? "#F59E0B" : "#34D399";
 
   return (
     <div
       data-testid="aegis-world-fallback"
-      aria-label={`AegisMesh 3D World Fallback (${reason})`}
-      className={`relative overflow-hidden rounded-2xl border border-[rgba(255,232,198,0.12)] bg-[#141210]/70 ${
-        compact ? "h-[168px]" : "h-[330px]"
+      aria-label={`AegisMesh Hardware Apparatus (${reason})`}
+      className={`aegis-bay relative overflow-hidden ${
+        compact ? "h-[176px]" : "h-[360px]"
       }`}
     >
-      {/* Subtle warm isometric SVG world illustration */}
+      {/* Straight-on isometric brushed champagne chassis + 3-blade bay + 4 perimeter stations */}
       <svg
-        viewBox="0 0 800 340"
+        viewBox="0 0 880 350"
         preserveAspectRatio="xMidYMid meet"
-        className="h-full w-full opacity-95"
+        className="h-full w-full"
       >
         <defs>
-          <radialGradient id="citadelGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={ringStroke} stopOpacity="0.28" />
-            <stop offset="70%" stopColor="#d97706" stopOpacity="0.06" />
-            <stop offset="100%" stopColor="#0b0a09" stopOpacity="0" />
+          <radialGradient id="hardwareHalo" cx="50%" cy="48%" r="48%">
+            <stop offset="0%" stopColor={brassStroke} stopOpacity="0.14" />
+            <stop offset="70%" stopColor="#171B20" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#0B0D10" stopOpacity="0" />
           </radialGradient>
         </defs>
 
-        <rect width="800" height="340" fill="url(#citadelGlow)" />
+        <rect width="880" height="350" fill="url(#hardwareHalo)" />
 
-        {/* Subtle isometric ground rings */}
+        {/* Metallic calibration arcs */}
         <ellipse
-          cx="400"
-          cy="176"
-          rx="270"
-          ry="96"
+          cx="440"
+          cy="168"
+          rx="290"
+          ry="98"
           fill="none"
-          stroke={ringStroke}
-          strokeOpacity="0.18"
-          strokeDasharray="6 6"
+          stroke={brassStroke}
+          strokeOpacity="0.24"
+          strokeDasharray="5 5"
         />
         <ellipse
-          cx="400"
-          cy="176"
-          rx="155"
-          ry="56"
+          cx="440"
+          cy="168"
+          rx="168"
+          ry="58"
           fill="none"
           stroke={jadeStroke}
           strokeOpacity="0.22"
         />
 
-        {/* Bezier data conduits from central citadel to 4 isometric stations */}
+        {/* Curved luminous fiber-optic pathways */}
         <path
-          d="M 400 176 Q 290 120 190 92"
+          d="M 440 168 Q 315 104 206 82"
           fill="none"
-          stroke={ringStroke}
-          strokeWidth="1.8"
-          strokeOpacity="0.65"
+          stroke={brassStroke}
+          strokeWidth="2"
+          strokeOpacity="0.72"
         />
         <path
-          d="M 400 176 Q 510 120 610 92"
+          d="M 440 168 Q 565 104 674 82"
           fill="none"
-          stroke="#f5b971"
-          strokeWidth="1.8"
-          strokeOpacity="0.65"
+          stroke="#C7A978"
+          strokeWidth="2"
+          strokeOpacity="0.72"
         />
         <path
-          d="M 400 176 Q 290 232 190 258"
+          d="M 440 168 Q 315 230 206 248"
           fill="none"
           stroke={jadeStroke}
-          strokeWidth="2"
-          strokeOpacity="0.7"
+          strokeWidth="2.2"
+          strokeOpacity="0.78"
         />
         <path
-          d="M 400 176 Q 510 232 610 258"
+          d="M 440 168 Q 565 230 674 248"
           fill="none"
-          stroke="#f5b971"
-          strokeWidth="1.8"
-          strokeOpacity="0.65"
+          stroke="#C7A978"
+          strokeWidth="2"
+          strokeOpacity="0.72"
         />
 
-        {/* Station 1: Registry Vault */}
-        <g transform="translate(190, 92)">
+        {/* Dock 1: Registry */}
+        <g transform="translate(206, 82)">
           <polygon
-            points="0,-24 44,0 0,24 -44,0"
-            fill="#1d1b19"
-            stroke="#f5b971"
-            strokeOpacity="0.65"
+            points="0,-24 46,0 0,24 -46,0"
+            fill="#171B20"
+            stroke="#C7A978"
+            strokeWidth="1.5"
           />
-          <rect x="-18" y="-22" width="10" height="22" rx="2" fill="#34d399" fillOpacity="0.85" />
-          <rect x="-4" y="-30" width="10" height="30" rx="2" fill="#f5b971" fillOpacity="0.9" />
-          <rect x="10" y="-16" width="10" height="16" rx="2" fill="#fbbf24" fillOpacity="0.85" />
+          <rect x="-18" y="-20" width="9" height="20" rx="1.5" fill="#34D399" />
+          <rect x="-4" y="-28" width="9" height="28" rx="1.5" fill="#C7A978" />
+          <rect x="10" y="-15" width="9" height="15" rx="1.5" fill="#F59E0B" />
         </g>
 
-        {/* Station 2: Discovery Arena */}
-        <g transform="translate(610, 92)">
+        {/* Dock 2: Discovery */}
+        <g transform="translate(674, 82)">
           <polygon
-            points="0,-24 44,0 0,24 -44,0"
-            fill="#1d1b19"
-            stroke="#f5b971"
-            strokeOpacity="0.65"
+            points="0,-24 46,0 0,24 -46,0"
+            fill="#171B20"
+            stroke="#C7A978"
+            strokeWidth="1.5"
           />
-          <rect x="-16" y="-26" width="8" height="26" rx="2" fill="#f5b971" />
-          <rect x="-3" y="-18" width="8" height="18" rx="2" fill="#34d399" />
-          <rect x="10" y="-12" width="8" height="12" rx="2" fill="#d99242" />
+          <rect x="-17" y="-24" width="8" height="24" rx="1.5" fill="#C7A978" />
+          <rect x="-4" y="-17" width="8" height="17" rx="1.5" fill="#34D399" />
+          <rect x="9" y="-11" width="8" height="11" rx="1.5" fill="#E4C491" />
         </g>
 
-        {/* Station 3: Audit DAG Bridge */}
-        <g transform="translate(190, 258)">
+        {/* Dock 3: Audit */}
+        <g transform="translate(206, 248)">
           <polygon
-            points="0,-24 44,0 0,24 -44,0"
-            fill="#1d1b19"
+            points="0,-24 46,0 0,24 -46,0"
+            fill="#171B20"
             stroke={jadeStroke}
-            strokeOpacity="0.7"
+            strokeWidth="1.5"
           />
-          <circle cx="-18" cy="-4" r="5" fill="#f5b971" />
+          <circle cx="-18" cy="-4" r="5" fill="#C7A978" />
           <circle cx="0" cy="-12" r="6" fill={jadeStroke} />
-          <circle cx="18" cy="-4" r="5" fill="#f5b971" />
+          <circle cx="18" cy="-4" r="5" fill="#C7A978" />
         </g>
 
-        {/* Station 4: Hash-Chained Ledger */}
-        <g transform="translate(610, 258)">
+        {/* Dock 4: Ledger Modules */}
+        <g transform="translate(674, 248)">
           <polygon
-            points="0,-24 44,0 0,24 -44,0"
-            fill="#1d1b19"
-            stroke="#f5b971"
-            strokeOpacity="0.65"
+            points="0,-24 46,0 0,24 -46,0"
+            fill="#171B20"
+            stroke="#C7A978"
+            strokeWidth="1.5"
           />
-          <polygon points="0,-16 14,-8 0,0 -14,-8" fill="#f5b971" />
-          <polygon points="0,-26 14,-18 0,-10 -14,-18" fill="#34d399" fillOpacity="0.88" />
+          <rect x="-16" y="-12" width="32" height="7" rx="1" fill="#0B0D10" stroke="#C7A978" strokeWidth="1" />
+          <rect x="-14" y="-22" width="28" height="7" rx="1" fill="#0B0D10" stroke="#34D399" strokeWidth="1" />
         </g>
 
-        {/* Central Citadel Core Emblem */}
-        <g transform="translate(400, 176)">
-          <polygon
-            points="0,-42 36,-21 36,21 0,42 -36,21 -36,-21"
-            fill="#1d1b19"
-            stroke={ringStroke}
+        {/* Central Citadel Chassis with 3 Vertical Cartridges: Scout | Verifier | Synthesizer */}
+        <g transform="translate(440, 168)">
+          <rect
+            x="-66"
+            y="-48"
+            width="132"
+            height="92"
+            rx="10"
+            fill="#0B0D10"
+            stroke={brassStroke}
             strokeWidth="2.4"
           />
-          <ellipse
-            cx="0"
-            cy="0"
-            rx="46"
-            ry="18"
-            transform="rotate(-24)"
-            fill="none"
-            stroke="#d99242"
-            strokeWidth="1.6"
+          <rect
+            x="-46"
+            y="-34"
+            width="24"
+            height="56"
+            rx="3"
+            fill="#171B20"
+            stroke="#C7A978"
+            strokeWidth="1.2"
           />
-          <ellipse
-            cx="0"
-            cy="0"
-            rx="34"
-            ry="14"
-            transform="rotate(28)"
-            fill="none"
+          <rect x="-37" y="-26" width="6" height="36" rx="1" fill="#C7A978" />
+          <text x="-34" y="34" textAnchor="middle" fill="#9AA4B2" fontSize="8" fontFamily="monospace">
+            SCOUT
+          </text>
+
+          <rect
+            x="-12"
+            y="-38"
+            width="24"
+            height="60"
+            rx="3"
+            fill="#171B20"
             stroke={jadeStroke}
             strokeWidth="1.4"
           />
-          <polygon
-            points="0,-18 15,0 0,18 -15,0"
-            fill={ringStroke}
-            fillOpacity="0.32"
-            stroke={ringStroke}
-            strokeWidth="1.6"
+          <rect x="-3" y="-30" width="6" height="40" rx="1" fill={jadeStroke} />
+          <text x="0" y="34" textAnchor="middle" fill="#EEF2F6" fontSize="8" fontFamily="monospace">
+            VERIF
+          </text>
+
+          <rect
+            x="22"
+            y="-34"
+            width="24"
+            height="56"
+            rx="3"
+            fill="#171B20"
+            stroke="#C7A978"
+            strokeWidth="1.2"
           />
+          <rect x="31" y="-26" width="6" height="36" rx="1" fill="#C7A978" />
+          <text x="34" y="34" textAnchor="middle" fill="#9AA4B2" fontSize="8" fontFamily="monospace">
+            SYNTH
+          </text>
         </g>
       </svg>
 
-      {/* Interactive HUD Overlay */}
       <WorldHudOverlay
         connected={connected}
         frozen={frozen}
@@ -267,6 +288,7 @@ export function AegisWorld2DFallback({
         ledgerHead={ledgerHead}
         onSelectStation={onSelectStation}
         compact={compact}
+        modeToggle={modeToggle}
         modeLabel={reason}
       />
     </div>
@@ -282,8 +304,9 @@ function WorldHudOverlay({
   ledgerHead,
   onSelectStation,
   compact,
+  modeToggle,
   modeLabel,
-}: AegisMeshWorld3DProps & { modeLabel?: string }) {
+}: AegisMeshWorld3DProps & { modeToggle?: ReactNode; modeLabel?: string }) {
   const counts: Record<DioramaStationId, string> = {
     registry: connected ? `${agents.length} agents` : "standby",
     auctions: connected ? `${tasks.length} tasks` : "standby",
@@ -299,41 +322,43 @@ function WorldHudOverlay({
 
   return (
     <>
-      {/* Top-left subtle status pill (standby instead of ugly red error wall when offline) */}
-      <div className="pointer-events-none absolute left-3.5 top-3 flex flex-wrap items-center gap-2">
-        <span
-          data-testid="world-uplink-pill"
-          className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium backdrop-blur-md ${
-            frozen
-              ? "border-[#f87171]/50 bg-[#3a1614]/80 text-[#fecaca]"
+      <div className="pointer-events-none absolute inset-x-3.5 top-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <span
+            data-testid="world-uplink-pill"
+            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs font-medium ${
+              frozen
+                ? "border-[#EF4444]/60 bg-[#93000A]/40 text-[#FFB4AB]"
+                : connected
+                  ? "border-[#34D399]/45 bg-[#0B0D10]/90 text-[#34D399]"
+                  : "border-[#F59E0B]/45 bg-[#0B0D10]/90 text-[#F59E0B]"
+            }`}
+          >
+            {connected ? (
+              <Wifi className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5 shrink-0 text-[#F59E0B]" />
+            )}
+            {frozen
+              ? "Citadel: Frozen (423)"
               : connected
-                ? "border-[#34d399]/45 bg-[#102920]/75 text-[#6ee7b7]"
-                : "border-[#f5b971]/45 bg-[#292017]/80 text-[#ffddb8]"
-          }`}
-        >
-          {connected ? (
-            <Wifi className="h-3 w-3 shrink-0" />
-          ) : (
-            <WifiOff className="h-3 w-3 shrink-0 text-[#f5b971]" />
-          )}
-          {frozen
-            ? "Citadel: Frozen (423)"
-            : connected
-              ? "Uplink: Live Mesh"
-              : "Uplink: Offline"}
-        </span>
-
-        {modeLabel && (
-          <span className="hidden rounded-full border border-[rgba(255,232,198,0.12)] bg-[#141210]/70 px-2.5 py-1 font-mono text-[10px] text-[#9f8e7e] sm:inline-flex">
-            {modeLabel}
+                ? "Uplink: Live Mesh"
+                : "Uplink: Offline"}
           </span>
-        )}
+
+          {modeLabel && (
+            <span className="hidden rounded border border-[#EEF2F6]/10 bg-[#0B0D10]/85 px-2.5 py-1 font-mono text-xs text-[#9AA4B2] sm:inline-flex">
+              {modeLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="pointer-events-auto">{modeToggle}</div>
       </div>
 
-      {/* Bottom clickable station dock for instant navigation + accessibility */}
       {!compact && (
-        <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="absolute inset-x-3.5 bottom-3">
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4">
             {STATION_META.map((st) => {
               const Icon =
                 st.id === "registry"
@@ -348,17 +373,13 @@ function WorldHudOverlay({
                   key={st.id}
                   type="button"
                   onClick={() => onSelectStation?.(st.id)}
-                  className="group flex items-center justify-between gap-2 rounded-xl border border-[rgba(255,232,198,0.12)] bg-[#141210]/75 px-3 py-2 text-left backdrop-blur-md transition duration-150 hover:border-[#f5b971]/55 hover:bg-[#1d1b19]/90"
+                  className="group flex items-center justify-between gap-2 rounded-lg border border-[#C7A978]/30 bg-[#0B0D10]/90 px-3 py-2 text-left transition duration-150 hover:border-[#E4C491] hover:bg-[#1F242B]"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#f5b971] transition-transform group-hover:scale-110" />
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0 text-[#C7A978] transition-transform group-hover:scale-105" />
                     <div className="min-w-0">
-                      <p className="truncate text-[11px] font-semibold text-[#e8e1dd]">
-                        {st.label}
-                      </p>
-                      <p className="truncate font-mono text-[10px] text-[#9f8e7e]">
-                        {counts[st.id]}
-                      </p>
+                      <p className="truncate text-xs font-semibold text-[#EEF2F6]">{st.label}</p>
+                      <p className="truncate font-mono text-xs text-[#9AA4B2]">{counts[st.id]}</p>
                     </div>
                   </div>
                 </button>
@@ -382,7 +403,7 @@ class World3DErrorBoundary extends Component<
   }
 
   componentDidCatch() {
-    // Recover seamlessly with 2D isometric diagram.
+    // Fallback rendered cleanly.
   }
 
   render() {
@@ -402,7 +423,8 @@ function AegisMeshWorld3DCanvas({
   ledgerHead,
   onSelectStation,
   compact = false,
-}: AegisMeshWorld3DProps) {
+  modeToggle,
+}: AegisMeshWorld3DProps & { modeToggle?: ReactNode }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -439,8 +461,8 @@ function AegisMeshWorld3DCanvas({
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
 
-    const width = Math.max(container.clientWidth || 640, 320);
-    const height = compact ? 168 : 330;
+    const width = Math.max(container.clientWidth || 720, 320);
+    const height = compact ? 176 : 360;
 
     try {
       renderer = new THREE.WebGLRenderer({
@@ -460,123 +482,97 @@ function AegisMeshWorld3DCanvas({
     dom.style.width = "100%";
     dom.style.height = `${height}px`;
     dom.style.display = "block";
-    dom.setAttribute("aria-label", "Interactive 3D Isometric AegisMesh World");
+    dom.setAttribute("aria-label", "Interactive 3D Champagne Hardware Network Bay");
     container.innerHTML = "";
     container.appendChild(dom);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
-    camera.position.set(0.0, 5.2, 8.6);
+    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 60);
+    camera.position.set(0.0, 5.4, 9.2);
 
     const controls = new OrbitControls(camera, dom);
     controls.enablePan = false;
     controls.enableZoom = false;
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minPolarAngle = 0.45;
-    controls.maxPolarAngle = 1.15;
-    controls.target.set(0, 0.2, 0);
+    controls.minPolarAngle = 0.48;
+    controls.maxPolarAngle = 1.12;
+    controls.target.set(0, 0.18, 0);
     controls.update();
 
-    // Lighting: warm directional key light + cool jade rim light
-    const ambient = new THREE.AmbientLight(0xffddb8, 0.72);
+    // Directional champagne key light + cool jade rim light
+    const ambient = new THREE.AmbientLight(0xeef2f6, 0.72);
     scene.add(ambient);
 
-    const warmKey = new THREE.DirectionalLight(0xf5b971, 2.35);
-    warmKey.position.set(5.5, 8.0, 6.2);
-    scene.add(warmKey);
+    const champagneKey = new THREE.DirectionalLight(0xe4c491, 2.5);
+    champagneKey.position.set(5.5, 8.2, 6.2);
+    scene.add(champagneKey);
 
-    const jadeRim = new THREE.DirectionalLight(0x34d399, 1.25);
-    jadeRim.position.set(-6.0, 3.0, -5.0);
+    const jadeRim = new THREE.DirectionalLight(0x34d399, 1.15);
+    jadeRim.position.set(-6.0, 3.2, -5.0);
     scene.add(jadeRim);
 
-    const coreLight = new THREE.PointLight(0xf5b971, 2.1, 10);
-    coreLight.position.set(0, 0.9, 0);
-    scene.add(coreLight);
+    const bayGlow = new THREE.PointLight(0xc7a978, 1.9, 10);
+    bayGlow.position.set(0, 1.2, 0.6);
+    scene.add(bayGlow);
 
-    // Baked procedural soft contact shadow plane + architectural orbit rings
+    // Procedural contact shadow + metallic calibration perimeter rings
     const shadowTex = createSoftShadowTexture();
     const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(11, 11),
+      new THREE.PlaneGeometry(11.4, 11.4),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = -0.35;
+    shadowPlane.position.y = -0.34;
     scene.add(shadowPlane);
 
-    const buildOrbitRing = (radius: number, colorHex: number, opacity: number) => {
+    const buildCalibrationRing = (radius: number, colorHex: number, opacity: number) => {
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i < 64; i++) {
         const a = (i / 64) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(a) * radius, -0.33, Math.sin(a) * radius));
+        pts.push(new THREE.Vector3(Math.cos(a) * radius, -0.32, Math.sin(a) * radius));
       }
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity });
-      return new THREE.LineLoop(geo, mat);
+      return new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity }),
+      );
     };
-    scene.add(buildOrbitRing(2.2, 0xf5b971, 0.22));
-    scene.add(buildOrbitRing(3.95, 0x34d399, 0.14));
+    scene.add(buildCalibrationRing(2.25, 0xc7a978, 0.28));
+    scene.add(buildCalibrationRing(4.05, 0x34d399, 0.16));
 
-    // Central Citadel Core + counter-rotating dynamic halo rings
+    // Central Citadel Hardware + Brushed Gold Perimeter Halo
     const citadelPivot = new THREE.Group();
-    citadelPivot.position.set(0, 0.65, 0);
+    citadelPivot.position.set(0, 0.42, 0);
     scene.add(citadelPivot);
 
-    const haloOuter = new THREE.Mesh(
-      new THREE.TorusGeometry(1.52, 0.025, 8, 48),
+    const haloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.48, 0.022, 8, 56),
       new THREE.MeshStandardMaterial({
-        color: 0xf5b971,
-        emissive: 0xd99242,
-        emissiveIntensity: 0.75,
-        metalness: 0.88,
-        roughness: 0.2,
+        color: 0xc7a978,
+        emissive: 0xc7a978,
+        emissiveIntensity: 0.35,
+        metalness: 0.92,
+        roughness: 0.22,
       }),
     );
-    haloOuter.rotation.x = Math.PI / 2.4;
-    citadelPivot.add(haloOuter);
+    haloRing.rotation.x = Math.PI / 2;
+    haloRing.position.y = -0.38;
+    citadelPivot.add(haloRing);
 
-    const haloInner = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.02, 8, 40),
-      new THREE.MeshStandardMaterial({
-        color: 0x34d399,
-        emissive: 0x34d399,
-        emissiveIntensity: 0.65,
-        metalness: 0.85,
-        roughness: 0.24,
-      }),
-    );
-    haloInner.rotation.x = -Math.PI / 2.8;
-    haloInner.rotation.y = Math.PI / 5;
-    citadelPivot.add(haloInner);
-
-    let glbCitadel: THREE.Object3D | null = null;
     const loader = new GLTFLoader();
     loader.load(
       "/assets/aegis_core.glb",
       (gltf) => {
         if (disposed) return;
-        glbCitadel = gltf.scene;
-        glbCitadel.scale.setScalar(0.88);
-        citadelPivot.add(glbCitadel);
+        const chassis = gltf.scene;
+        chassis.scale.setScalar(1.05);
+        citadelPivot.add(chassis);
       },
       undefined,
-      () => {
-        // Fallback procedural crystal if asset fails cleanly
-        const fallbackCrystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.65, 0),
-          new THREE.MeshStandardMaterial({
-            color: 0xf5b971,
-            emissive: 0xd99242,
-            emissiveIntensity: 0.7,
-            metalness: 0.75,
-            roughness: 0.2,
-          }),
-        );
-        citadelPivot.add(fallbackCrystal);
-      },
+      () => {},
     );
 
-    // Build 4 Orbiting Isometric Stations + Raycast Hit Spheres
+    // 4 Beveled Hardware Docks
     const stationGroups: Record<DioramaStationId, THREE.Group> = {
       registry: new THREE.Group(),
       auctions: new THREE.Group(),
@@ -591,14 +587,14 @@ function AegisMeshWorld3DCanvas({
       grp.userData.stationId = meta.id;
       scene.add(grp);
 
-      const hitBox = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.15, 1.15, 1.5, 12),
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.18, 1.18, 1.5, 12),
         new THREE.MeshBasicMaterial({ visible: false }),
       );
-      hitBox.position.y = 0.5;
-      hitBox.userData.stationId = meta.id;
-      grp.add(hitBox);
-      hitMeshes.push(hitBox);
+      hit.position.y = 0.48;
+      hit.userData.stationId = meta.id;
+      grp.add(hit);
+      hitMeshes.push(hit);
     });
 
     loader.load(
@@ -606,131 +602,127 @@ function AegisMeshWorld3DCanvas({
       (gltf) => {
         if (disposed) return;
         STATION_META.forEach((meta) => {
-          const clone = gltf.scene.clone(true);
-          clone.scale.setScalar(0.82);
-          clone.position.y = -0.22;
-          stationGroups[meta.id].add(clone);
+          const dock = gltf.scene.clone(true);
+          dock.scale.setScalar(0.84);
+          dock.position.y = -0.20;
+          stationGroups[meta.id].add(dock);
         });
       },
       undefined,
       () => {},
     );
 
-    // Station 1: Registry Vault Monolith Towers (up to 6 compact prism bars)
+    // Registry Monolith Towers (by live agent lifecycle)
     const registryBars: THREE.Mesh[] = [];
     for (let i = 0; i < 6; i++) {
-      const angle = (i / 6) * Math.PI * 2;
+      const a = (i / 6) * Math.PI * 2;
       const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.55, 0.18),
+        new THREE.BoxGeometry(0.18, 0.56, 0.18),
         new THREE.MeshStandardMaterial({
-          color: 0xf5b971,
-          emissive: 0xd99242,
-          emissiveIntensity: 0.45,
-          metalness: 0.35,
+          color: 0xc7a978,
+          emissive: 0xc7a978,
+          emissiveIntensity: 0.35,
+          metalness: 0.55,
           roughness: 0.3,
         }),
       );
-      bar.position.set(Math.cos(angle) * 0.42, 0.15, Math.sin(angle) * 0.42);
+      bar.position.set(Math.cos(a) * 0.44, 0.16, Math.sin(a) * 0.44);
       stationGroups.registry.add(bar);
       registryBars.push(bar);
     }
 
-    // Station 2: Discovery Arena (floating bid cards + tiered bars)
-    const auctionCards: THREE.Mesh[] = [];
+    // Discovery Floating Bid Cards
+    const bidCards: THREE.Mesh[] = [];
     for (let i = 0; i < 4; i++) {
       const card = new THREE.Mesh(
         new THREE.BoxGeometry(0.46, 0.08, 0.28),
         new THREE.MeshStandardMaterial({
-          color: 0xf5b971,
-          emissive: 0xf5b971,
-          emissiveIntensity: 0.35,
-          transparent: true,
-          opacity: 0.85,
-          roughness: 0.2,
+          color: 0xc7a978,
+          emissive: 0xc7a978,
+          emissiveIntensity: 0.3,
+          metalness: 0.8,
+          roughness: 0.24,
         }),
       );
-      card.position.set((i - 1.5) * 0.22, 0.25 + i * 0.16, (i % 2 === 0 ? 1 : -1) * 0.18);
-      card.rotation.y = 0.35;
+      card.position.set((i - 1.5) * 0.2, 0.22 + i * 0.16, (i % 2 === 0 ? 1 : -1) * 0.18);
+      card.rotation.y = 0.28;
       stationGroups.auctions.add(card);
-      auctionCards.push(card);
+      bidCards.push(card);
     }
 
-    // Station 3: Audit DAG Bridge (scout -> verifier -> synthesizer prism triad + shield ring)
-    const dagMatAmber = new THREE.MeshStandardMaterial({
-      color: 0xf5b971,
-      emissive: 0xf5b971,
-      emissiveIntensity: 0.65,
-    });
-    const dagMatJade = new THREE.MeshStandardMaterial({
-      color: 0x34d399,
-      emissive: 0x34d399,
-      emissiveIntensity: 0.75,
-    });
-    const scoutNode = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), dagMatAmber);
-    scoutNode.position.set(-0.55, 0.32, 0.2);
-    const verifierNode = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), dagMatJade);
-    verifierNode.position.set(0.0, 0.56, -0.1);
-    const synthNode = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), dagMatAmber.clone());
-    synthNode.position.set(0.55, 0.32, 0.2);
-    const retryShield = new THREE.Mesh(
-      new THREE.TorusGeometry(0.32, 0.025, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55 }),
+    // Audit Station: Scout -> Verifier -> Synthesizer Prisms + Shield Ring
+    const scoutNode = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshStandardMaterial({ color: 0xc7a978, emissive: 0xc7a978, emissiveIntensity: 0.5 }),
     );
-    retryShield.rotation.x = Math.PI / 2;
-    retryShield.position.set(0, 0.56, -0.1);
-    stationGroups.executions.add(scoutNode, verifierNode, synthNode, retryShield);
+    scoutNode.position.set(-0.52, 0.32, 0.18);
+    const verifierNode = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.20, 0),
+      new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x34d399, emissiveIntensity: 0.65 }),
+    );
+    verifierNode.position.set(0.0, 0.54, -0.1);
+    const synthNode = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshStandardMaterial({ color: 0xc7a978, emissive: 0xc7a978, emissiveIntensity: 0.5 }),
+    );
+    synthNode.position.set(0.52, 0.32, 0.18);
+    const attackShield = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.025, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.45 }),
+    );
+    attackShield.rotation.x = Math.PI / 2;
+    attackShield.position.set(0.0, 0.54, -0.1);
+    stationGroups.executions.add(scoutNode, verifierNode, synthNode, attackShield);
 
-    // Station 4: Hash-Chained Ledger (stacking crystal blocks)
-    const ledgerBlocks: THREE.Mesh[] = [];
-    for (let i = 0; i < 5; i++) {
-      const blk = new THREE.Mesh(
-        new THREE.BoxGeometry(0.52 - i * 0.05, 0.14, 0.52 - i * 0.05),
-        new THREE.MeshStandardMaterial({
-          color: 0xd99242,
-          emissive: 0xf5b971,
-          emissiveIntensity: 0.38,
-          transparent: true,
-          opacity: 0.88,
-          metalness: 0.55,
-          roughness: 0.22,
-        }),
-      );
-      blk.position.set(0, 0.06 + i * 0.19, 0);
-      blk.rotation.y = i * 0.25;
-      stationGroups.replay.add(blk);
-      ledgerBlocks.push(blk);
-    }
+    // Ledger Stack Modules (using baked ledger_module.glb or fallback slabs)
+    const ledgerBlocks: THREE.Object3D[] = [];
+    loader.load(
+      "/assets/ledger_module.glb",
+      (gltf) => {
+        if (disposed) return;
+        for (let i = 0; i < 4; i++) {
+          const blk = gltf.scene.clone(true);
+          blk.position.set(0, 0.06 + i * 0.21, 0);
+          blk.rotation.y = (i % 2) * 0.18;
+          stationGroups.replay.add(blk);
+          ledgerBlocks.push(blk);
+        }
+      },
+      undefined,
+      () => {},
+    );
 
-    // Bezier Conduits connecting Citadel <-> 4 Stations + animated light packets
-    const packetData: { curve: THREE.CatmullRomCurve3; mesh: THREE.Mesh; phase: number }[] = [];
+    // Curved Luminous Brushed-Gold / Jade Conduits + Fiber Optic Pulses
+    const pulses: { curve: THREE.CatmullRomCurve3; mesh: THREE.Mesh; phase: number }[] = [];
     STATION_META.forEach((meta, idx) => {
-      const start = new THREE.Vector3(0, 0.55, 0);
-      const mid = new THREE.Vector3(meta.pos[0] * 0.5, 1.05, meta.pos[2] * 0.5);
-      const end = new THREE.Vector3(meta.pos[0], 0.28, meta.pos[2]);
+      const start = new THREE.Vector3(meta.pos[0] * 0.2, 0.25, meta.pos[2] * 0.2);
+      const mid = new THREE.Vector3(meta.pos[0] * 0.52, 0.92, meta.pos[2] * 0.52);
+      const end = new THREE.Vector3(meta.pos[0], 0.2, meta.pos[2]);
       const curve = new THREE.CatmullRomCurve3([start, mid, end]);
-      const conduitGeo = new THREE.TubeGeometry(curve, 24, 0.018, 6, false);
-      const conduitMat = new THREE.MeshBasicMaterial({
-        color: idx === 2 ? 0x34d399 : 0xf5b971,
-        transparent: true,
-        opacity: 0.42,
-      });
-      scene.add(new THREE.Mesh(conduitGeo, conduitMat));
-
-      const packet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.06, 8, 8),
-        new THREE.MeshBasicMaterial({ color: idx === 2 ? 0x34d399 : 0xffddb8 }),
+      scene.add(
+        new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, 0.018, 6, false),
+          new THREE.MeshBasicMaterial({
+            color: idx === 2 ? 0x34d399 : 0xc7a978,
+            transparent: true,
+            opacity: 0.48,
+          }),
+        ),
       );
-      scene.add(packet);
-      packetData.push({ curve, mesh: packet, phase: idx * 0.25 });
+      const pulse = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 8, 8),
+        new THREE.MeshBasicMaterial({ color: idx === 2 ? 0x34d399 : 0xffdea9 }),
+      );
+      scene.add(pulse);
+      pulses.push({ curve, mesh: pulse, phase: idx * 0.25 });
     });
 
-    // Raycaster & Mouse Parallax
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
     let hoveredStation: DioramaStationId | null = null;
     let pointerDownPos = { x: 0, y: 0 };
 
-    const getStationFromEvent = (ev: PointerEvent): DioramaStationId | null => {
+    const getStation = (ev: PointerEvent): DioramaStationId | null => {
       const rect = dom.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return null;
       pointerNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
@@ -741,16 +733,15 @@ function AegisMeshWorld3DCanvas({
     };
 
     const onPointerMove = (ev: PointerEvent) => {
-      hoveredStation = getStationFromEvent(ev);
+      hoveredStation = getStation(ev);
       dom.style.cursor = hoveredStation ? "pointer" : "grab";
     };
     const onPointerDown = (ev: PointerEvent) => {
       pointerDownPos = { x: ev.clientX, y: ev.clientY };
     };
     const onPointerUp = (ev: PointerEvent) => {
-      const dist = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
-      if (dist < 6) {
-        const hit = getStationFromEvent(ev);
+      if (Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y) < 6) {
+        const hit = getStation(ev);
         if (hit) propsRef.current.onSelectStation?.(hit);
       }
     };
@@ -761,7 +752,7 @@ function AegisMeshWorld3DCanvas({
 
     const onResize = () => {
       if (!renderer || disposed) return;
-      const w = Math.max(container.clientWidth || 640, 320);
+      const w = Math.max(container.clientWidth || 720, 320);
       camera.aspect = w / height;
       camera.updateProjectionMatrix();
       renderer.setSize(w, height);
@@ -779,39 +770,36 @@ function AegisMeshWorld3DCanvas({
     dom.addEventListener("webglcontextlost", onContextLost);
     dom.addEventListener("webglcontextrestored", onContextRestored);
 
-    const updateTelemetryVisuals = (tSec: number) => {
+    const syncTelemetry = (t: number) => {
       const live = propsRef.current;
       const standby = !live.connected;
       const isFrozen = live.frozen;
-      const hasAlert =
+      const hasAttack =
         isFrozen ||
         live.agents.some((a) => a.status === "QUARANTINED" || a.status === "REVOKED") ||
         live.tasks.some((tk) => tk.status === "FAILED");
 
-      // Core color & pulse tied to live frozen/standby telemetry
-      coreLight.color.setHex(isFrozen ? 0xf87171 : standby ? 0xd99242 : 0xf5b971);
-      coreLight.intensity = standby ? 1.55 + Math.sin(tSec * 1.4) * 0.35 : 2.25;
+      bayGlow.color.setHex(isFrozen ? 0xef4444 : standby ? 0xf59e0b : 0xc7a978);
+      bayGlow.intensity = standby ? 1.3 + 0.3 * Math.sin(t * 1.4) : 2.0;
 
-      const outerMat = haloOuter.material as THREE.MeshStandardMaterial;
-      outerMat.emissive.setHex(isFrozen ? 0xf87171 : 0xd99242);
+      const haloMat = haloRing.material as THREE.MeshStandardMaterial;
+      haloMat.emissive.setHex(isFrozen ? 0xef4444 : 0xc7a978);
 
-      // Update Registry bars from live agent lifecycles
       registryBars.forEach((bar, idx) => {
         const ag = live.agents[idx];
         const m = bar.material as THREE.MeshStandardMaterial;
         if (!ag || standby) {
-          bar.scale.y = 0.6 + 0.15 * Math.sin(tSec * 1.2 + idx);
-          m.color.setHex(0xd99242);
-          m.emissive.setHex(0xd99242);
+          bar.scale.y = 0.62 + 0.14 * Math.sin(t * 1.1 + idx);
+          m.color.setHex(0xc7a978);
+          m.emissive.setHex(0xc7a978);
         } else {
-          const targetH = Math.min(2.2, Math.max(0.45, 0.6 + ag.reputation / 7000));
-          bar.scale.y = targetH;
+          bar.scale.y = Math.min(2.1, Math.max(0.45, 0.55 + ag.reputation / 7500));
           if (ag.status === "REVOKED" || ag.status === "QUARANTINED") {
-            m.color.setHex(0xf87171);
-            m.emissive.setHex(0xf87171);
+            m.color.setHex(0xef4444);
+            m.emissive.setHex(0xef4444);
           } else if (ag.status === "PROBATION") {
-            m.color.setHex(0xfbbf24);
-            m.emissive.setHex(0xfbbf24);
+            m.color.setHex(0xf59e0b);
+            m.emissive.setHex(0xf59e0b);
           } else {
             m.color.setHex(0x34d399);
             m.emissive.setHex(0x34d399);
@@ -819,29 +807,18 @@ function AegisMeshWorld3DCanvas({
         }
       });
 
-      // Retry / Canary failure ring pulse on Audit DAG station
-      const shieldMat = retryShield.material as THREE.MeshBasicMaterial;
-      shieldMat.color.setHex(isFrozen ? 0xf87171 : hasAlert ? 0xfbbf24 : 0x34d399);
-      shieldMat.opacity = hasAlert ? 0.55 + 0.3 * Math.sin(tSec * 4) : 0.3;
+      const shieldMat = attackShield.material as THREE.MeshBasicMaterial;
+      shieldMat.color.setHex(isFrozen ? 0xef4444 : hasAttack ? 0xf59e0b : 0x34d399);
+      shieldMat.opacity = hasAttack ? 0.5 + 0.3 * Math.sin(t * 3.5) : 0.35;
 
-      // Subtle hover elevation on hovered station
       STATION_META.forEach((meta) => {
-        const g = stationGroups[meta.id];
-        const targetY = hoveredStation === meta.id ? 0.16 : 0.0;
-        g.position.y += (targetY - g.position.y) * 0.15;
-      });
-
-      // Ledger blocks glow intensity bound to active sequence count
-      const seq = live.ledgerHead?.sequence_number ?? 0;
-      ledgerBlocks.forEach((blk, idx) => {
-        const active = !standby && idx <= (seq % 5);
-        const bm = blk.material as THREE.MeshStandardMaterial;
-        bm.emissive.setHex(active ? 0x34d399 : 0xd99242);
-        bm.emissiveIntensity = active ? 0.75 : 0.28;
+        const grp = stationGroups[meta.id];
+        const targetY = hoveredStation === meta.id ? 0.14 : 0.0;
+        grp.position.y += (targetY - grp.position.y) * 0.15;
       });
     };
 
-    updateTelemetryVisuals(0);
+    syncTelemetry(0);
     renderer.render(scene, camera);
 
     if (!prefersReducedMotion) {
@@ -850,25 +827,18 @@ function AegisMeshWorld3DCanvas({
         if (disposed || contextLost) return;
         const t = (nowMs - startMs) * 0.001;
 
-        haloOuter.rotation.z = t * 0.38;
-        haloInner.rotation.z = -t * 0.52;
-        if (glbCitadel) {
-          glbCitadel.rotation.y = t * 0.32;
-          citadelPivot.position.y = 0.65 + Math.sin(t * 1.4) * 0.06;
-        }
-
-        auctionCards.forEach((card, i) => {
-          card.position.y = 0.26 + i * 0.16 + Math.sin(t * 1.8 + i) * 0.035;
+        haloRing.rotation.z = t * 0.25;
+        bidCards.forEach((c, idx) => {
+          c.position.y = 0.24 + idx * 0.16 + Math.sin(t * 1.6 + idx) * 0.03;
         });
 
-        // Traveling light packets along curved Bezier conduits
-        const speed = propsRef.current.connected ? 0.34 : 0.16;
-        packetData.forEach((pk) => {
-          const u = (pk.phase + t * speed) % 1;
-          pk.curve.getPointAt(u, pk.mesh.position);
+        const speed = propsRef.current.connected ? 0.32 : 0.15;
+        pulses.forEach((p) => {
+          const u = (p.phase + t * speed) % 1;
+          p.curve.getPointAt(u, p.mesh.position);
         });
 
-        updateTelemetryVisuals(t);
+        syncTelemetry(t);
         controls.update();
         renderer?.render(scene, camera);
         rafId = requestAnimationFrame(tick);
@@ -914,15 +884,16 @@ function AegisMeshWorld3DCanvas({
         ledgerHead={ledgerHead}
         onSelectStation={onSelectStation}
         compact={compact}
-        reason={contextLost ? "WebGL context restored fallback" : "2D Isometric Mode"}
+        modeToggle={modeToggle}
+        reason={contextLost ? "WebGL context restored" : "2D Schematic Mode"}
       />
     );
   }
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-[rgba(255,232,198,0.12)] bg-[#141210]/65 shadow-inner ${
-        compact ? "h-[168px]" : "h-[330px]"
+      className={`aegis-bay relative overflow-hidden ${
+        compact ? "h-[176px]" : "h-[360px]"
       }`}
     >
       <div ref={mountRef} data-testid="aegis-world-webgl" className="h-full w-full" />
@@ -935,7 +906,8 @@ function AegisMeshWorld3DCanvas({
         ledgerHead={ledgerHead}
         onSelectStation={onSelectStation}
         compact={compact}
-        modeLabel="3D Isometric WebGL · Drag to Orbit"
+        modeToggle={modeToggle}
+        modeLabel="3D Hardware Apparatus · Drag to Orbit"
       />
     </div>
   );
@@ -944,26 +916,45 @@ function AegisMeshWorld3DCanvas({
 export function AegisMeshWorld3D(props: AegisMeshWorld3DProps) {
   const [mounted, setMounted] = useState(false);
   const [webglSupported, setWebglSupported] = useState(false);
+  const [prefer2D, setPrefer2D] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     setWebglSupported(!props.forceFallback && detectWebGLSupport());
   }, [props.forceFallback]);
 
+  const modeToggle = webglSupported && !props.forceFallback ? (
+    <button
+      type="button"
+      onClick={() => setPrefer2D((p) => !p)}
+      className="inline-flex items-center gap-1.5 rounded border border-[#C7A978]/35 bg-[#0B0D10]/90 px-2.5 py-1 font-mono text-xs text-[#E4C491] hover:border-[#E4C491]"
+    >
+      <Layers className="h-3.5 w-3.5" />
+      {prefer2D ? "Switch to 3D" : "2D Schematic"}
+    </button>
+  ) : null;
+
   const fallback = (
     <AegisWorld2DFallback
       {...props}
-      reason={props.forceFallback ? "Reduced / Fallback Mode" : "2D Isometric Mode"}
+      modeToggle={modeToggle}
+      reason={
+        prefer2D
+          ? "2D Schematic Mode"
+          : props.forceFallback
+            ? "Fallback Mode"
+            : "2D Schematic Mode"
+      }
     />
   );
 
-  if (!mounted || props.forceFallback || !webglSupported) {
+  if (!mounted || props.forceFallback || !webglSupported || prefer2D) {
     return fallback;
   }
 
   return (
     <World3DErrorBoundary fallback={fallback}>
-      <AegisMeshWorld3DCanvas {...props} />
+      <AegisMeshWorld3DCanvas {...props} modeToggle={modeToggle} />
     </World3DErrorBoundary>
   );
 }
@@ -979,10 +970,10 @@ export function MiniDioramaToggle({
     <button
       type="button"
       onClick={onToggle}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] transition ${
+      className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs transition ${
         enabled
-          ? "border-[#f5b971]/55 bg-[#f5b971]/15 text-[#ffddb8]"
-          : "border-[rgba(255,232,198,0.12)] bg-[#141210]/70 text-[#9f8e7e] hover:text-[#e8e1dd]"
+          ? "border-[#C7A978]/60 bg-[#C7A978]/15 text-[#E4C491]"
+          : "border-[#EEF2F6]/12 bg-[#0B0D10]/85 text-[#9AA4B2] hover:text-[#EEF2F6]"
       }`}
     >
       <Cpu className="h-3.5 w-3.5" />
@@ -990,4 +981,3 @@ export function MiniDioramaToggle({
     </button>
   );
 }
-

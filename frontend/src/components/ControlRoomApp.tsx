@@ -5,6 +5,7 @@ import {
   FilePlus2,
   GitBranch,
   History,
+  LayoutDashboard,
   Lock,
   PanelLeftClose,
   PanelLeftOpen,
@@ -40,24 +41,57 @@ import { ReplayAndEventFeed } from "./ReplayAndEventFeed";
 import { shortHash } from "./StatusBadges";
 import { TrustAndGovernance } from "./TrustAndGovernance";
 
-type TabId = "registry" | "auctions" | "executions" | "trust" | "replay";
+type TabId = "overview" | "registry" | "auctions" | "executions" | "trust" | "replay";
 
-const TABS: {
+const NAV_VIEWS: {
   id: TabId;
   label: string;
+  subtitle: string;
   icon: ComponentType<{ className?: string }>;
 }[] = [
-  { id: "registry", label: "Registry & Capabilities", icon: Shield },
-  { id: "auctions", label: "Discovery Auctions", icon: Scale },
-  { id: "executions", label: "Audit DAG & Memos", icon: GitBranch },
-  { id: "trust", label: "Trust, Stake & Governance", icon: ShieldCheck },
-  { id: "replay", label: "Replay & Security Feed", icon: History },
+  {
+    id: "overview",
+    label: "Overview",
+    subtitle: "Citadel posture, hardware bay apparatus, live roster, and ledger tail",
+    icon: LayoutDashboard,
+  },
+  {
+    id: "registry",
+    label: "Agent Registry",
+    subtitle: "Server-verified lifecycles, presence TTL, Ed25519 keys, and scope leases",
+    icon: Shield,
+  },
+  {
+    id: "auctions",
+    label: "Discovery Auctions",
+    subtitle: "Deterministic basis-point ranking, autonomous team plan, and rejection proofs",
+    icon: Scale,
+  },
+  {
+    id: "executions",
+    label: "Audit DAG & Memos",
+    subtitle: "Scout -> Verifier -> Synthesizer pipeline, span proofs, and signed handoffs",
+    icon: GitBranch,
+  },
+  {
+    id: "trust",
+    label: "Trust & Governance",
+    subtitle: "Receipt-backed EigenTrust graph, stake collateral, defects, and operator locks",
+    icon: ShieldCheck,
+  },
+  {
+    id: "replay",
+    label: "Replay & Security Feed",
+    subtitle: "Deterministic genesis hash-chain replay and live SSE security stream",
+    icon: History,
+  },
 ];
 
 export function ControlRoomApp() {
-  const [activeTab, setActiveTab] = useState<TabId>("registry");
+  const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [miniDiorama, setMiniDiorama] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
   const [operatorMenuOpen, setOperatorMenuOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState("");
   const [inspectedItem, setInspectedItem] = useState<InspectorItem | null>(null);
@@ -78,22 +112,25 @@ export function ControlRoomApp() {
     setLoading(true);
     setErrorMessage(null);
     try {
-      const [h, net, hd, ver, ag, tk, ev] = await Promise.all([
+      const [h, net, hd, ver, ag, tk] = await Promise.all([
         aegisApi.getHealth(),
         aegisApi.getNetworkStatus(),
         aegisApi.getLedgerHead(),
         aegisApi.verifyLedger(),
         aegisApi.searchAgents({ limit: 100, offset: 0 }),
         aegisApi.listTasks({ limit: 100, offset: 0 }),
-        aegisApi.getLedgerEvents(50, 0),
       ]);
+      // Fetch newest tail window from ledger head so events above sequence #50 are never skipped.
+      const tailOffset = Math.max(0, hd.sequence_number - 100);
+      const ev = await aegisApi.getLedgerEvents(100, tailOffset);
+
       setHealth(h);
       setNetworkStatus(net);
       setLedgerHead(hd);
       setVerification(ver);
       setAgents(ag.items);
       setTasks(tk.items);
-      setInitialEvents(ev.items);
+      setInitialEvents([...ev.items].sort((a, b) => b.sequence_number - a.sequence_number));
       setConnected(true);
     } catch (err) {
       setConnected(false);
@@ -129,6 +166,7 @@ export function ControlRoomApp() {
       latestType.includes("FROZEN") ||
       latestType.includes("KILLED") ||
       latestType.includes("SLASH") ||
+      latestType.includes("DEFECT") ||
       latestType.includes("COMPLETED") ||
       latestType.includes("TRUST")
     ) {
@@ -138,21 +176,27 @@ export function ControlRoomApp() {
 
   function openNewAuditComposer() {
     setActiveTab("executions");
+    setComposerExpanded(true);
     if (typeof document !== "undefined") {
       setTimeout(() => {
-        document.getElementById("contract-submission-console")?.scrollIntoView({ behavior: "smooth" });
+        const el = document.getElementById("contract-submission-console");
+        if (el && typeof el.scrollIntoView === "function") {
+          el.scrollIntoView({ behavior: "smooth" });
+        }
       }, 120);
     }
   }
 
+  const activeMeta = NAV_VIEWS.find((v) => v.id === activeTab) ?? NAV_VIEWS[0];
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen text-[#e8e1dd] lg:flex">
-        {/* Sticky Collapsible Warm Smoked-Glass Left Sidebar */}
+      <div className="min-h-screen bg-[#0B0D10] text-[#EEF2F6] lg:flex">
+        {/* Sticky Brushed-Chassis Left Navigation Rail */}
         <aside
           aria-label="Primary Control Rail"
-          className={`aegis-glass shrink-0 rounded-none border-b border-t-0 border-l-0 border-[rgba(255,232,198,0.10)] transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:border-b-0 lg:border-r ${
-            railCollapsed ? "lg:w-[78px]" : "lg:w-[268px]"
+          className={`aegis-bay shrink-0 rounded-none border-b border-t-0 border-l-0 border-[#C7A978]/25 transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between lg:border-b-0 lg:border-r ${
+            railCollapsed ? "lg:w-[76px]" : "lg:w-[256px]"
           }`}
         >
           <div className="space-y-5 p-4">
@@ -165,12 +209,10 @@ export function ControlRoomApp() {
                 />
                 {!railCollapsed && (
                   <div className="min-w-0">
-                    <p className="font-display text-sm font-bold tracking-tight text-[#e8e1dd]">
+                    <p className="font-display text-base font-semibold tracking-tight text-[#EEF2F6]">
                       AegisMesh
                     </p>
-                    <p className="font-mono text-[10px] tracking-widest text-[#f5b971]">
-                      CITADEL CONTROL
-                    </p>
+                    <p className="font-mono text-xs text-[#C7A978]">Security Console</p>
                   </div>
                 )}
               </div>
@@ -180,7 +222,7 @@ export function ControlRoomApp() {
                 aria-label={railCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
                 aria-expanded={!railCollapsed}
                 onClick={() => setRailCollapsed((c) => !c)}
-                className="hidden shrink-0 rounded-xl border border-[rgba(255,232,198,0.12)] bg-[#1d1b19]/80 p-1.5 text-[#d7c3b2] transition hover:border-[#f5b971]/55 hover:text-[#ffddb8] lg:inline-flex"
+                className="hidden shrink-0 rounded-lg border border-[#C7A978]/30 bg-[#0B0D10] p-1.5 text-[#9AA4B2] transition hover:border-[#E4C491] hover:text-[#EEF2F6] lg:inline-flex"
               >
                 {railCollapsed ? (
                   <PanelLeftOpen className="h-4 w-4" />
@@ -193,9 +235,9 @@ export function ControlRoomApp() {
             <nav
               aria-label="Control Room Views"
               role="tablist"
-              className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1.5"
+              className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1"
             >
-              {TABS.map((tab) => {
+              {NAV_VIEWS.map((tab) => {
                 const selected = activeTab === tab.id;
                 const Icon = tab.icon;
                 return (
@@ -206,155 +248,171 @@ export function ControlRoomApp() {
                     type="button"
                     title={tab.label}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left font-mono text-xs font-medium transition-colors ${
+                    className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                       selected
-                        ? "text-[#ffddb8]"
-                        : "text-[#9f8e7e] hover:bg-[#1d1b19]/70 hover:text-[#e8e1dd]"
+                        ? "text-[#EEF2F6]"
+                        : "text-[#9AA4B2] hover:bg-[#1F242B] hover:text-[#EEF2F6]"
                     }`}
                   >
                     {selected && (
                       <motion.span
                         layoutId="rail-active-indicator"
-                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute inset-0 rounded-xl border border-[#f5b971]/45 bg-[#f5b971]/12 shadow-[0_0_24px_-8px_rgba(245,185,113,0.45)]"
+                        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-0 rounded-lg border border-[#C7A978]/55 bg-[#C7A978]/14"
                       />
                     )}
                     <Icon
                       className={`relative z-10 h-4 w-4 shrink-0 ${
-                        selected ? "text-[#f5b971]" : "text-[#9f8e7e]"
+                        selected ? "text-[#E4C491]" : "text-[#9AA4B2]"
                       }`}
                     />
-                    {!railCollapsed && <span className="relative z-10 leading-snug">{tab.label}</span>}
+                    {!railCollapsed && <span className="relative z-10">{tab.label}</span>}
                   </button>
                 );
               })}
             </nav>
           </div>
 
-          {/* Unclipped Footer Protocol Telemetry */}
-          <div className="hidden border-t border-[rgba(255,232,198,0.10)] px-4 py-3.5 lg:block">
+          {/* Unclipped Footer Ledger Integrity Badge */}
+          <div className="hidden border-t border-[#C7A978]/20 px-4 py-3.5 lg:block">
             {railCollapsed ? (
-              <div className="flex flex-col items-center gap-2">
+              <div className="flex flex-col items-center gap-1.5">
                 <span
                   title={connected ? "Uplink Live" : "Uplink Offline"}
                   className={`h-2.5 w-2.5 rounded-full ${
                     networkStatus?.frozen
-                      ? "bg-[#f87171]"
-                      : connected
-                        ? "bg-[#34d399]"
-                        : "bg-[#f5b971]"
+                      ? "bg-[#EF4444]"
+                      : connected && verification?.valid
+                        ? "bg-[#34D399]"
+                        : "bg-[#F59E0B]"
                   }`}
                 />
-                <span className="font-mono text-[9px] text-[#9f8e7e]">v1</span>
+                <span className="font-mono text-xs text-[#9AA4B2]">
+                  {ledgerHead ? `#${ledgerHead.sequence_number}` : "v1"}
+                </span>
               </div>
             ) : (
-              <div className="space-y-2.5 font-mono text-[11px]">
-                <div className="flex items-center justify-between gap-2 text-[#d7c3b2]">
+              <div className="space-y-2 font-mono text-xs">
+                <div className="flex items-center justify-between gap-2 text-[#EEF2F6]">
                   <span className="flex items-center gap-2">
                     <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
                         networkStatus?.frozen
-                          ? "bg-[#f87171]"
-                          : connected
-                            ? "bg-[#34d399]"
-                            : "bg-[#f5b971]"
+                          ? "bg-[#EF4444]"
+                          : connected && verification?.valid
+                            ? "bg-[#34D399]"
+                            : "bg-[#F59E0B]"
                       }`}
                     />
-                    Ledger Head
+                    LEDGER
                   </span>
-                  <span className="tabular-nums text-[#f5b971]">
-                    {ledgerHead ? `#${ledgerHead.sequence_number}` : "Standby"}
+                  <span className="tabular-nums text-[#E4C491]">
+                    {ledgerHead
+                      ? `#${ledgerHead.sequence_number} ${verification?.valid ? "VALID" : "CHECK"}`
+                      : "STANDBY"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[#9f8e7e]">
-                  <span>Head Digest</span>
-                  <span className="tabular-nums text-[#d7c3b2]">
+                <div className="flex items-center justify-between gap-2 text-[#9AA4B2]">
+                  <span>Digest</span>
+                  <span className="tabular-nums text-[#EEF2F6]">
                     {shortHash(ledgerHead?.event_hash)}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <span className="rounded-full border border-[rgba(255,232,198,0.12)] bg-[#141210]/85 px-2.5 py-0.5 text-[10px] text-[#f5b971]">
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2 py-0.5 text-xs text-[#C7A978]">
                     Ed25519 · Epoch
                   </span>
-                  <span className="text-[10px] text-[#9f8e7e]">Phase 1–6</span>
+                  <span className="text-xs text-[#9AA4B2]">Phase 1–6</span>
                 </div>
               </div>
             )}
           </div>
         </aside>
 
-        {/* Main Workspace Canvas */}
+        {/* Main 1920x1080 Straight-On Workspace */}
         <div className="min-w-0 flex-1">
-          {/* Floating Glass Command Header */}
-          <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6 lg:px-8">
-            <div className="aegis-glass mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5">
-              <div className="relative min-w-[210px] flex-1 max-w-lg">
-                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-[#9f8e7e]" />
-                <input
-                  type="search"
-                  aria-label="Global command search"
-                  placeholder="Command filter: agent ID, owner, task ID, or event..."
-                  value={globalQuery}
-                  onChange={(e) => setGlobalQuery(e.target.value)}
-                  className="w-full rounded-xl border border-[rgba(255,232,198,0.12)] bg-[#141210]/80 py-1.5 pl-9 pr-8 font-mono text-xs text-[#e8e1dd] placeholder:text-[#9f8e7e] focus:border-[#f5b971]/60 focus:outline-none"
-                />
-                {globalQuery && (
-                  <button
-                    type="button"
-                    aria-label="Clear command search"
-                    onClick={() => setGlobalQuery("")}
-                    className="absolute right-2.5 top-2 text-[#9f8e7e] hover:text-[#e8e1dd]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
+          <header className="sticky top-0 z-30 border-b border-[#C7A978]/20 bg-[#0B0D10]/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:px-8">
+            <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-[#EEF2F6]">
+                  {activeMeta.label}
+                </h1>
+                <p className="text-sm text-[#9AA4B2]">{activeMeta.subtitle}</p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                <MiniDioramaToggle enabled={miniDiorama} onToggle={() => setMiniDiorama((m) => !m)} />
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative min-w-[230px] sm:w-64">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#9AA4B2]" />
+                  <input
+                    type="search"
+                    aria-label="Global command search"
+                    placeholder="Filter agent, owner, task, event..."
+                    value={globalQuery}
+                    onChange={(e) => setGlobalQuery(e.target.value)}
+                    className="w-full rounded-lg border border-[#C7A978]/30 bg-[#171B20] py-1.5 pl-9 pr-8 font-mono text-xs text-[#EEF2F6] placeholder:text-[#9AA4B2]"
+                  />
+                  {globalQuery && (
+                    <button
+                      type="button"
+                      aria-label="Clear command search"
+                      onClick={() => setGlobalQuery("")}
+                      className="absolute right-2.5 top-2 text-[#9AA4B2] hover:text-[#EEF2F6]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {activeTab !== "overview" && (
+                  <MiniDioramaToggle
+                    enabled={miniDiorama}
+                    onToggle={() => setMiniDiorama((m) => !m)}
+                  />
+                )}
 
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 font-mono text-xs ${
                     connected
-                      ? "border-[#34d399]/40 bg-[#34d399]/10 text-[#6ee7b7]"
-                      : "border-[#f5b971]/40 bg-[#292017]/80 text-[#ffddb8]"
+                      ? "border-[#34D399]/40 bg-[#34D399]/10 text-[#34D399]"
+                      : "border-[#F59E0B]/45 bg-[#171B20] text-[#F59E0B]"
                   }`}
                 >
-                  <Radio className="h-3 w-3" />
-                  {connected ? "SSE Pulse" : "Uplink: Offline"}
+                  <Radio className="h-3.5 w-3.5" />
+                  {connected ? `SSE: ${stream.status.toUpperCase()}` : "Uplink: Offline"}
                 </span>
 
                 <button
                   type="button"
                   onClick={openNewAuditComposer}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#f5b971]/50 bg-[#f5b971]/15 px-3 py-1 font-medium text-[#ffddb8] transition hover:bg-[#f5b971]/25"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4C491]/70 bg-[#C7A978] px-3.5 py-1.5 text-sm font-semibold text-[#0B0D10] transition hover:bg-[#E4C491]"
                 >
-                  <FilePlus2 className="h-3.5 w-3.5" />
+                  <FilePlus2 className="h-4 w-4" />
                   New Contract Audit
                 </button>
 
+                {/* Operator controls kept visually secondary and confirmable */}
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setOperatorMenuOpen((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 font-medium transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
                       networkStatus?.frozen
-                        ? "border-[#f87171]/60 bg-[#93000a]/45 text-[#fecaca]"
-                        : "border-[rgba(255,232,198,0.14)] bg-[#1d1b19]/85 text-[#d7c3b2] hover:border-[#f87171]/55 hover:text-[#fecaca]"
+                        ? "border-[#EF4444]/60 bg-[#93000A]/40 text-[#FFB4AB]"
+                        : "border-[#EEF2F6]/15 bg-[#171B20] text-[#9AA4B2] hover:border-[#C7A978]/50 hover:text-[#EEF2F6]"
                     }`}
                   >
                     <Lock className="h-3.5 w-3.5" />
-                    Operator Controls
+                    Operator
                   </button>
 
                   {operatorMenuOpen && (
-                    <div className="aegis-glass-elevated absolute right-0 mt-2 w-64 space-y-2 p-3 text-xs shadow-2xl">
-                      <div className="flex items-center justify-between border-b border-[rgba(255,232,198,0.10)] pb-2">
-                        <span className="font-semibold text-[#e8e1dd]">Governance Menu</span>
-                        <ShieldAlert className="h-3.5 w-3.5 text-[#f87171]" />
+                    <div className="aegis-elevated absolute right-0 mt-2 w-72 space-y-2.5 p-3.5 text-xs shadow-2xl">
+                      <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-2">
+                        <span className="font-semibold text-[#EEF2F6]">Operator Controls</span>
+                        <ShieldAlert className="h-4 w-4 text-[#F59E0B]" />
                       </div>
-                      <p className="text-[11px] text-[#9f8e7e]">
-                        Requires client-side `aegismesh.operator.v1` Ed25519 signature.
+                      <p className="text-xs text-[#9AA4B2]">
+                        Requires confirmable client-side `aegismesh.operator.v1` Ed25519 signature.
                       </p>
                       <button
                         type="button"
@@ -362,9 +420,9 @@ export function ControlRoomApp() {
                           setOperatorMenuOpen(false);
                           setActiveTab("trust");
                         }}
-                        className="w-full rounded-lg border border-[#f87171]/45 bg-[#93000a]/30 px-2.5 py-1.5 text-left text-[11px] text-[#fecaca] hover:bg-[#93000a]/50"
+                        className="w-full rounded border border-[#C7A978]/35 bg-[#0B0D10] px-3 py-2 text-left text-xs text-[#EEF2F6] hover:border-[#E4C491]"
                       >
-                        Open Freeze / Kill Switch Panel -&gt;
+                        Open Freeze / Kill Switch Bay -&gt;
                       </button>
                       <button
                         type="button"
@@ -372,47 +430,20 @@ export function ControlRoomApp() {
                           setOperatorMenuOpen(false);
                           setActiveTab("replay");
                         }}
-                        className="w-full rounded-lg border border-[rgba(255,232,198,0.12)] bg-[#141210]/70 px-2.5 py-1.5 text-left text-[11px] text-[#d7c3b2] hover:border-[#f5b971]/45"
+                        className="w-full rounded border border-[#EEF2F6]/12 bg-[#0B0D10] px-3 py-2 text-left text-xs text-[#9AA4B2] hover:text-[#EEF2F6]"
                       >
-                        Inspect Live Security Feed -&gt;
+                        Verify Ledger &amp; Trace Replay -&gt;
                       </button>
                     </div>
                   )}
                 </div>
-
-                {inspectedItem && (
-                  <button
-                    type="button"
-                    onClick={() => setInspectedItem(null)}
-                    className="rounded-full border border-[#f5b971]/45 bg-[#f5b971]/12 px-2.5 py-1 text-[#ffddb8]"
-                  >
-                    Drawer Open
-                  </button>
-                )}
               </div>
             </div>
           </header>
 
-          <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
-            <NetworkOverview
-              connected={connected}
-              loading={loading}
-              errorMessage={errorMessage}
-              health={health}
-              networkStatus={networkStatus}
-              ledgerHead={ledgerHead}
-              verification={verification}
-              agents={agents}
-              tasks={tasks}
-              events={stream.events}
-              streamStatus={stream.status}
-              malformedStreamCount={stream.malformedCount}
-              onRefresh={() => void loadSnapshot()}
-              onSelectStation={(st) => setActiveTab(st)}
-            />
-
-            {miniDiorama && (
-              <div className="aegis-glass p-2">
+          <main className="mx-auto max-w-[1640px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+            {activeTab !== "overview" && miniDiorama && (
+              <div className="aegis-chassis p-2">
                 <AegisMeshWorld3D
                   compact
                   connected={connected}
@@ -431,11 +462,31 @@ export function ControlRoomApp() {
                 key={activeTab}
                 role="tabpanel"
                 aria-label={activeTab}
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
+                exit={{ opacity: 0, y: -3 }}
                 transition={{ duration: 0.14 }}
               >
+                {activeTab === "overview" && (
+                  <NetworkOverview
+                    connected={connected}
+                    loading={loading}
+                    errorMessage={errorMessage}
+                    health={health}
+                    networkStatus={networkStatus}
+                    ledgerHead={ledgerHead}
+                    verification={verification}
+                    agents={agents}
+                    tasks={tasks}
+                    events={stream.events}
+                    streamStatus={stream.status}
+                    malformedStreamCount={stream.malformedCount}
+                    globalQuery={globalQuery}
+                    onRefresh={() => void loadSnapshot()}
+                    onSelectStation={(st) => setActiveTab(st)}
+                    onInspectItem={setInspectedItem}
+                  />
+                )}
                 {activeTab === "registry" && (
                   <RegistryAndCapabilities
                     connected={connected}
@@ -456,6 +507,7 @@ export function ControlRoomApp() {
                     connected={connected}
                     frozen={Boolean(networkStatus?.frozen)}
                     tasks={tasks}
+                    defaultComposerOpen={composerExpanded}
                     onMutated={() => void loadSnapshot()}
                     onInspectItem={setInspectedItem}
                   />

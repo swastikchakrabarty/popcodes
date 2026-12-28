@@ -225,6 +225,18 @@ export interface VerdictSet {
   claim_set_hash: string;
   verdicts: Verdict[];
   has_contradiction: boolean;
+  missing_policy_flags?: PolicyFlag[];
+}
+
+export interface TeamPlan {
+  task_id: string;
+  scout_agent_id: string;
+  verifier_agent_id: string;
+  synthesizer_agent_id: string;
+  backup_agent_id: string | null;
+  verifier_ranked: string[];
+  synthesizer_ranked: string[];
+  policy: string;
 }
 
 export interface RiskMemo {
