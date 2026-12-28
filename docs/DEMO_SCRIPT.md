@@ -10,7 +10,7 @@ make reset-demo
 ```
 
 Confirm output reports `data/demo_aegismesh.sqlite3` seeded (`>= 171` verified ledger events).
-Ephemereal demo signing seeds are written locally with `0600` permissions inside gitignored
+Ephemeral demo signing seeds are written locally with `0600` permissions inside gitignored
 `data/` (`*.keyring.json`) and never exposed to the browser, repository, or logs.
 
 ## Step 2 — Start Backend API & Next.js Control Room
@@ -39,7 +39,7 @@ make demo-live
 ```
 
 Wait ~2 seconds. Notice what executes strictly over HTTP through the real signed workflow:
-1. Sends fresh Ed25519 heartbeats for eligible demo identities (`creator`, `scout_01`,
+1. Sends fresh Ed25519 heartbeats for eligible worker identities (`scout_01`,
    `backup_scout`, `verifier_01`, `synthesizer_01`, `sybil_1`, `sybil_2`) -> UI flips `ONLINE`.
 2. Creates & publishes a new unique synthetic contract task (`live_audit_<timestamp>`) with three
    clauses containing `UNCAPPED_LIABILITY`, `UNILATERAL_IP_ASSIGNMENT`, and `MISSING_CURE_PERIOD`.
