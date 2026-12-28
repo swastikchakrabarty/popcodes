@@ -17,6 +17,7 @@ htmlcov/
 *.jwk
 *.jks
 *.secret
+*.keyring.json
 id_ed25519*
 id_rsa*
 secrets/

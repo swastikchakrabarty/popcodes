@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { type ComponentType, useCallback, useEffect, useState } from "react";
+import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 
 import { aegisApi, ApiError } from "@/lib/api";
 import { useLedgerStream } from "@/lib/stream";
@@ -155,20 +155,18 @@ export function ControlRoomApp() {
   });
 
   const latestSeq = stream.events[0]?.sequence_number ?? 0;
+  const syncedSeqRef = useRef(0);
   useEffect(() => {
-    if (!connected || latestSeq === 0 || latestSeq <= (ledgerHead?.sequence_number ?? 0)) return;
-    const latestType = stream.events[0]?.event_type ?? "";
-    if (
-      latestType.includes("FROZEN") ||
-      latestType.includes("KILLED") ||
-      latestType.includes("SLASH") ||
-      latestType.includes("DEFECT") ||
-      latestType.includes("COMPLETED") ||
-      latestType.includes("TRUST")
-    ) {
-      void loadSnapshot();
+    const currentHead = ledgerHead?.sequence_number ?? 0;
+    if (!connected || latestSeq === 0 || latestSeq <= currentHead || latestSeq <= syncedSeqRef.current) {
+      return;
     }
-  }, [connected, latestSeq, ledgerHead?.sequence_number, stream.events, loadSnapshot]);
+    const timer = setTimeout(() => {
+      syncedSeqRef.current = latestSeq;
+      void loadSnapshot();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [connected, latestSeq, ledgerHead?.sequence_number, loadSnapshot]);
 
   function openNewAuditComposer() {
     setActiveTab("executions");

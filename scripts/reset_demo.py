@@ -4,17 +4,25 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
+import os
 from pathlib import Path
 from typing import Any
 
 from backend.app import create_app
 from backend.config import Settings, now_ms
+from backend.core.crypto import encode
 from backend.database.session import make_engine, migrate
 from scripts.demo_phase4 import scenario as seed_phase4_scenario
 from scripts.market_client import MarketLab
 from scripts.offline import offline_client
 
 DEFAULT_DEMO_DB = Path("data/demo_aegismesh.sqlite3")
+
+
+def keyring_path_for(target: Path) -> Path:
+    """Return the local-only gitignored client keyring path paired with a demo DB."""
+    return Path(f"{target}.keyring.json")
 
 
 def assert_safe_demo_path(target: Path) -> Path:
@@ -30,6 +38,19 @@ def assert_safe_demo_path(target: Path) -> Path:
     return resolved
 
 
+def _write_demo_keyring(target: Path, clients: dict[str, Any]) -> None:
+    """Persist ephemeral demo client seeds locally with owner-only permissions (0600)."""
+    kr_path = keyring_path_for(target)
+    payload = {
+        "agents": {
+            agent_id: encode(client.key.private_bytes_raw())
+            for agent_id, client in sorted(clients.items())
+        }
+    }
+    kr_path.write_text(json.dumps(payload, indent=2) + "\n")
+    os.chmod(kr_path, 0o600)
+
+
 async def _seed_demo(db_path: Path) -> dict[str, Any]:
     now = now_ms() + 10_000
     cfg = Settings.model_construct(db_path=db_path)
@@ -39,7 +60,9 @@ async def _seed_demo(db_path: Path) -> dict[str, Any]:
     try:
         async with offline_client(app) as client:
             lab = MarketLab(client, engine, now)
-            return await seed_phase4_scenario(lab)
+            summary = await seed_phase4_scenario(lab)
+            _write_demo_keyring(db_path, lab.clients)
+            return summary
     finally:
         engine.dispose()
 
@@ -48,7 +71,7 @@ def reset_demo_database(target: Path = DEFAULT_DEMO_DB, *, seed: bool = True) ->
     """Safely wipe only a clearly scoped demo SQLite database and re-apply clean schema/data."""
     safe_path = assert_safe_demo_path(target)
     safe_path.parent.mkdir(parents=True, exist_ok=True)
-    for suffix in ("", "-wal", "-shm"):
+    for suffix in ("", "-wal", "-shm", ".keyring.json"):
         candidate = Path(f"{safe_path}{suffix}")
         if candidate.exists():
             candidate.unlink()

@@ -89,7 +89,7 @@ test-ui:
 
 verify-phase5: verify-phase4 test-ui build-ui
 
-.PHONY: test-phase6 security-suite bench-phase6 reset-demo verify-phase6
+.PHONY: test-phase6 security-suite bench-phase6 reset-demo demo-live verify-phase6
 test-phase6:
 	$(PY) -m pytest -q tests/phase6
 
@@ -101,5 +101,8 @@ bench-phase6:
 
 reset-demo:
 	$(PY) -m scripts.reset_demo
+
+demo-live:
+	$(PY) -m scripts.live_demo_audit
 
 verify-phase6: verify-phase5 test-phase6 security-suite bench-phase6
