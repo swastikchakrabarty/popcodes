@@ -6,6 +6,11 @@ import { useEffect, useState } from "react";
 import { aegisApi, ApiError } from "@/lib/api";
 import type { StreamStatus } from "@/lib/stream";
 import type { EventView, TaskReplayView, TaskSpec } from "@/lib/types";
+import {
+  describeEventType,
+  HardwareBayPanel,
+  HardwareKpiPocket,
+} from "./HardwarePrimitives";
 import type { InspectorItem } from "./InspectorDrawer";
 import { formatMs, shortHash } from "./StatusBadges";
 
@@ -21,6 +26,14 @@ interface ReplayAndEventFeedProps {
 }
 
 type EventCategory = "ALL" | "AUTH" | "GOVERNANCE" | "EXECUTION" | "MARKET";
+
+const CATEGORY_LABELS: { id: EventCategory; label: string }[] = [
+  { id: "ALL", label: "All Events" },
+  { id: "AUTH", label: "Identity & Access" },
+  { id: "GOVERNANCE", label: "Trust & Penalties" },
+  { id: "EXECUTION", label: "Audits & Handoffs" },
+  { id: "MARKET", label: "Tasks & Selection" },
+];
 
 function matchesCategory(ev: EventView, category: EventCategory): boolean {
   if (category === "ALL") return true;
@@ -97,7 +110,9 @@ export function ReplayAndEventFeed({
     } catch (err) {
       setReplay(null);
       setTraceEvents([]);
-      setReplayError(err instanceof ApiError ? `${err.code}: ${err.message}` : "Replay failed");
+      setReplayError(
+        err instanceof ApiError ? `${err.code}: ${err.message}` : "Audit verification failed",
+      );
     } finally {
       setLoadingReplay(false);
     }
@@ -116,6 +131,7 @@ export function ReplayAndEventFeed({
     if (!q) return true;
     return (
       ev.event_type.toLowerCase().includes(q) ||
+      describeEventType(ev.event_type).toLowerCase().includes(q) ||
       (ev.actor_id ?? "").toLowerCase().includes(q) ||
       (ev.task_id ?? "").toLowerCase().includes(q) ||
       ev.event_hash.toLowerCase().includes(q)
@@ -124,32 +140,28 @@ export function ReplayAndEventFeed({
 
   return (
     <div className="space-y-5">
-      <section className="aegis-bay p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F6]/10 pb-3">
-          <div>
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#EEF2F6]">
-              <History className="h-4 w-4 text-[#C7A978]" />
-              Historical Task Replay (`/trace/{"{task_id}"}/replay`)
-            </h2>
-            <p className="text-sm text-[#9AA4B2]">
-              Re-verifies hash chain from genesis, TaskHistory transitions, Discovery snapshots, and
-              all co-task receipts cleanly even while network freeze is active.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
+      <HardwareBayPanel
+        title="Audit History Verification"
+        subtitle="Re-verifies tamper-evident ledger continuity, candidate selection determinism, and co-task receipts from genesis"
+        icon={<History className="h-4 w-4 text-[#DFC38F]" />}
+        headerAction={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label htmlFor="replay-task-select" className="text-xs font-medium text-[#A1ABBC]">
+              Select Audit Task
+            </label>
             <select
+              id="replay-task-select"
               aria-label="Select task to replay"
               value={selectedTaskId}
               onChange={(e) => setSelectedTaskId(e.target.value)}
-              className="rounded-lg border border-[#C7A978]/35 bg-[#0B0D10] px-3 py-1.5 font-mono text-xs text-[#EEF2F6]"
+              className="rounded-lg border border-[#C7A978]/40 bg-[#0B0D10] px-3 py-1.5 font-mono text-xs text-[#EEF2F6]"
             >
               {tasks.length === 0 ? (
                 <option value="">No tasks available</option>
               ) : (
                 tasks.map((task) => (
                   <option key={task.task_id} value={task.task_id}>
-                    {task.task_id} [{task.status}]
+                    {task.task_id} ({task.status})
                   </option>
                 ))
               )}
@@ -158,93 +170,92 @@ export function ReplayAndEventFeed({
               type="button"
               disabled={!connected || !selectedTaskId || loadingReplay}
               onClick={() => void runReplay(selectedTaskId)}
-              className="rounded-lg border border-[#E4C491]/70 bg-[#C7A978] px-3 py-1.5 font-mono text-xs font-semibold text-[#0B0D10] hover:bg-[#E4C491] disabled:opacity-40"
+              className="aegis-gold-pad rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
             >
-              {loadingReplay ? "Replaying..." : "Verify & Replay"}
+              {loadingReplay ? "Verifying..." : "Verify Audit History"}
             </button>
           </div>
-        </div>
-
+        }
+      >
         {!connected ? (
-          <p className="mt-4 rounded border border-dashed border-[#EEF2F6]/15 bg-[#0B0D10] p-6 text-center text-sm text-[#9AA4B2]">
-            Standby mode · Hash-Chained Ledger awaits backend uplink.
+          <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+            Standby — audit verification awaits backend API connection.
           </p>
         ) : replayError ? (
-          <p className="mt-3 rounded border border-[#EF4444]/45 bg-[#93000A]/30 p-3 font-mono text-xs text-[#FFB4AB]">
+          <p className="rounded border border-[#EF4444]/45 bg-[#93000A]/30 p-3 font-mono text-xs text-[#FFB4AB]">
             {replayError}
           </p>
         ) : replay ? (
-          <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 gap-3 font-mono text-xs md:grid-cols-4">
-              <div className="aegis-well p-3.5">
-                <span className="text-[#9AA4B2]">Ledger Chain</span>
-                <p
-                  className={
-                    replay.chain_valid
-                      ? "mt-1 text-base font-semibold tabular-nums text-[#34D399]"
-                      : "mt-1 text-base font-semibold text-[#EF4444]"
-                  }
-                >
-                  {replay.chain_valid ? `VALID (${replay.verified_event_count})` : "CORRUPT"}
-                </p>
-              </div>
-              <div className="aegis-well p-3.5">
-                <span className="text-[#9AA4B2]">Discovery Replay</span>
-                <p
-                  className={
-                    replay.discovery_replays_valid
-                      ? "mt-1 text-base font-semibold text-[#34D399]"
-                      : "mt-1 text-base font-semibold text-[#EF4444]"
-                  }
-                >
-                  {replay.discovery_replays_valid ? "VERIFIED" : "MISMATCH"}
-                </p>
-              </div>
-              <div className="aegis-well p-3.5">
-                <span className="text-[#9AA4B2]">Receipt Proofs</span>
-                <p
-                  className={
-                    replay.receipt_verifications_valid
-                      ? "mt-1 text-base font-semibold text-[#34D399]"
-                      : "mt-1 text-base font-semibold text-[#EF4444]"
-                  }
-                >
-                  {replay.receipt_verifications_valid ? "VERIFIED" : "FORGED"}
-                </p>
-              </div>
-              <div className="aegis-well p-3.5">
-                <span className="text-[#9AA4B2]">Deterministic Replay Hash</span>
-                <p className="mt-1 text-base font-semibold text-[#E4C491]">
-                  {shortHash(replay.replay_hash)}
-                </p>
-              </div>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+              <HardwareKpiPocket
+                label="Audit Ledger Integrity"
+                value={
+                  replay.chain_valid
+                    ? `Verified (${replay.verified_event_count})`
+                    : "Tamper Alert"
+                }
+                hint="Sequential cryptographic chain check from record #1"
+                tone={replay.chain_valid ? "healthy" : "danger"}
+              />
+              <HardwareKpiPocket
+                label="Selection Replay"
+                value={replay.discovery_replays_valid ? "Verified Match" : "Mismatch Detected"}
+                hint="Independent deterministic agent ranking recomputation"
+                tone={replay.discovery_replays_valid ? "healthy" : "danger"}
+              />
+              <HardwareKpiPocket
+                label="Handoff Receipt Proofs"
+                value={replay.receipt_verifications_valid ? "Verified" : "Forged"}
+                hint="Co-task deliverables & signature integrity check"
+                tone={replay.receipt_verifications_valid ? "healthy" : "danger"}
+              />
+              <HardwareKpiPocket
+                label="Deterministic Replay Hash"
+                value={shortHash(replay.replay_hash)}
+                hint={`Current status: ${replay.task_status}`}
+                tone="gold"
+              />
             </div>
 
-            <div className="aegis-well p-3.5">
-              <p className="font-mono text-xs text-[#9AA4B2]">State Machine Timeline</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs">
+            <div className="aegis-well p-4">
+              <p className="text-xs font-medium text-[#A1ABBC]">Task Lifecycle Progression</p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-xs">
                 {replay.status_timeline.map((step, i) => (
                   <span key={`${step}-${i}`} className="flex items-center gap-2">
-                    <span className="rounded border border-[#C7A978]/45 bg-[#C7A978]/12 px-2.5 py-0.5 text-[#E4C491]">
+                    <span className="rounded border border-[#C7A978]/45 bg-[#C7A978]/14 px-2.5 py-0.5 text-[#DFC38F]">
                       {step}
                     </span>
                     {i < replay.status_timeline.length - 1 && (
-                      <span className="text-[#9AA4B2]">-&gt;</span>
+                      <span className="text-[#A1ABBC]">-&gt;</span>
                     )}
                   </span>
                 ))}
               </div>
+              <details className="mt-3 font-mono text-xs text-[#A1ABBC]">
+                <summary className="cursor-pointer text-[#C7A978]">
+                  Technical replay hash &amp; verified receipts ({replay.receipt_ids.length})
+                </summary>
+                <p className="mt-1.5 break-all text-[#DFC38F]">
+                  replay_hash: {replay.replay_hash}
+                </p>
+                {replay.receipt_ids.length > 0 && (
+                  <p className="mt-1 break-all">
+                    receipts: {replay.receipt_ids.join(", ")}
+                  </p>
+                )}
+              </details>
             </div>
 
             <div className="aegis-well overflow-x-auto p-3.5">
-              <table className="w-full text-left font-mono text-xs">
-                <thead className="border-b border-[#EEF2F6]/10 text-[#9AA4B2]">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#C7A978]/15 bg-[#14171C] text-xs font-medium text-[#A1ABBC]">
                   <tr>
-                    <th className="py-1.5 pr-2">Seq</th>
-                    <th className="py-1.5 pr-2">Event Type</th>
-                    <th className="py-1.5 pr-2">Actor</th>
-                    <th className="py-1.5 pr-2">Payload Hash</th>
-                    <th className="py-1.5">Timestamp</th>
+                    <th className="px-3 py-2">Seq</th>
+                    <th className="px-3 py-2">Activity</th>
+                    <th className="px-3 py-2">Actor</th>
+                    <th className="px-3 py-2">Payload Digest</th>
+                    <th className="px-3 py-2">Timestamp</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEF2F6]/8 text-[#EEF2F6]">
@@ -252,15 +263,22 @@ export function ReplayAndEventFeed({
                     <tr
                       key={ev.sequence_number}
                       onClick={() => onInspectItem?.({ kind: "event", event: ev })}
-                      className="cursor-pointer transition-colors hover:bg-[#1F242B]"
+                      className="cursor-pointer hover:bg-[#191C22]"
                     >
-                      <td className="py-2 pr-2 tabular-nums text-[#E4C491]">
+                      <td className="px-3 py-2 font-mono text-xs tabular-nums text-[#DFC38F]">
                         #{ev.sequence_number}
                       </td>
-                      <td className="py-2 pr-2 font-semibold">{ev.event_type}</td>
-                      <td className="py-2 pr-2">{ev.actor_id ?? "—"}</td>
-                      <td className="py-2 pr-2 text-[#9AA4B2]">{shortHash(ev.payload_hash)}</td>
-                      <td className="py-2 tabular-nums text-[#9AA4B2]">
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-[#EEF2F6]">
+                          {describeEventType(ev.event_type)}
+                        </div>
+                        <div className="font-mono text-xs text-[#A1ABBC]">{ev.event_type}</div>
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs">{ev.actor_id ?? "system"}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-[#A1ABBC]">
+                        {shortHash(ev.payload_hash)}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs tabular-nums text-[#A1ABBC]">
                         {formatMs(ev.timestamp)}
                       </td>
                     </tr>
@@ -270,52 +288,49 @@ export function ReplayAndEventFeed({
             </div>
           </div>
         ) : (
-          <p className="mt-4 text-sm text-[#9AA4B2]">Select a task to replay.</p>
+          <p className="p-4 text-sm text-[#A1ABBC]">Select a task to verify its audit trail.</p>
         )}
-      </section>
+      </HardwareBayPanel>
 
-      <section className="aegis-bay p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF2F6]/10 pb-3">
-          <div>
-            <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#EEF2F6]">
-              <Radio className="h-4 w-4 text-[#34D399]" />
-              Security Event Feed (SSE `/api/v1/ledger/stream`)
-            </h2>
-            <p className="text-sm text-[#9AA4B2]">
-              Stream state: <span className="font-mono">{streamStatus.toUpperCase()}</span>
-              {lastHeartbeatSeq !== null ? ` · heartbeat seq #${lastHeartbeatSeq}` : ""}
-              {malformedCount > 0 ? ` · ${malformedCount} malformed frames dropped` : ""}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 font-mono text-xs">
-            {(["ALL", "AUTH", "GOVERNANCE", "EXECUTION", "MARKET"] as const).map((cat) => (
+      <HardwareBayPanel
+        title="Live Activity & Security Feed"
+        subtitle={
+          connected
+            ? `Status: ${streamStatus === "live" ? "Connected" : streamStatus}${
+                lastHeartbeatSeq !== null ? ` · last stream heartbeat #${lastHeartbeatSeq}` : ""
+              }${malformedCount > 0 ? ` · ${malformedCount} invalid frames filtered` : ""}`
+            : "Disconnected — live feed awaits API uplink"
+        }
+        icon={<Radio className="h-4 w-4 text-[#34D399]" />}
+        headerAction={
+          <div className="flex flex-wrap gap-1.5 text-xs">
+            {CATEGORY_LABELS.map((cat) => (
               <button
-                key={cat}
+                key={cat.id}
                 type="button"
-                onClick={() => setCategory(cat)}
+                onClick={() => setCategory(cat.id)}
                 className={`rounded border px-2.5 py-1 transition ${
-                  category === cat
-                    ? "border-[#C7A978]/65 bg-[#C7A978]/15 text-[#E4C491]"
-                    : "border-[#EEF2F6]/12 bg-[#0B0D10] text-[#9AA4B2] hover:text-[#EEF2F6]"
+                  category === cat.id
+                    ? "border-[#DFC38F]/70 bg-[#C7A978]/18 font-medium text-[#DFC38F]"
+                    : "border-[#EEF2F6]/12 bg-[#0B0D10] text-[#A1ABBC] hover:text-[#EEF2F6]"
                 }`}
               >
-                {cat}
+                {cat.label}
               </button>
             ))}
           </div>
-        </div>
-
+        }
+      >
         {!connected ? (
-          <p className="mt-4 rounded border border-dashed border-[#EEF2F6]/15 bg-[#0B0D10] p-6 text-center text-sm text-[#9AA4B2]">
-            Standby mode · Live SSE security stream awaits backend uplink.
+          <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+            Standby — live security activity stream awaits backend uplink.
           </p>
         ) : filteredEvents.length === 0 ? (
-          <p className="mt-4 rounded border border-dashed border-[#EEF2F6]/15 p-6 text-center text-sm text-[#9AA4B2]">
-            No matching ledger events in stream window yet.
+          <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+            No matching audit events recorded in this stream window yet.
           </p>
         ) : (
-          <ul className="mt-3 max-h-96 space-y-1.5 overflow-y-auto font-mono text-xs">
+          <ul className="max-h-96 space-y-2 overflow-y-auto">
             {filteredEvents.map((ev) => {
               const severe =
                 ev.event_type.includes("REJECTED") ||
@@ -329,20 +344,24 @@ export function ReplayAndEventFeed({
                   <button
                     type="button"
                     onClick={() => onInspectItem?.({ kind: "event", event: ev })}
-                    className={`flex w-full flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-left transition ${
+                    className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-left transition ${
                       severe
                         ? "border-[#EF4444]/45 bg-[#93000A]/25 text-[#FFB4AB] hover:border-[#EF4444]"
-                        : "border-[#EEF2F6]/10 bg-[#0B0D10] text-[#EEF2F6] hover:border-[#C7A978]/50"
+                        : "border-[#C7A978]/18 bg-[#0B0D10] text-[#EEF2F6] hover:border-[#DFC38F]"
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#9AA4B2]" />
-                      <span className="tabular-nums text-[#E4C491]">#{ev.sequence_number}</span>
-                      <span className="font-semibold">{ev.event_type}</span>
-                      {ev.actor_id && <span className="text-[#9AA4B2]">actor={ev.actor_id}</span>}
-                      {ev.task_id && <span className="text-[#9AA4B2]">task={ev.task_id}</span>}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <ShieldCheck className="h-4 w-4 text-[#C7A978]" />
+                      <span className="font-mono text-xs tabular-nums text-[#DFC38F]">
+                        #{ev.sequence_number}
+                      </span>
+                      <span className="text-sm font-medium">{describeEventType(ev.event_type)}</span>
+                      <span className="font-mono text-xs text-[#A1ABBC]">
+                        {ev.actor_id ?? "system"}
+                        {ev.task_id ? ` · ${ev.task_id}` : ""}
+                      </span>
                     </div>
-                    <span className="tabular-nums text-[#9AA4B2]">
+                    <span className="font-mono text-xs tabular-nums text-[#A1ABBC]">
                       {shortHash(ev.event_hash)} · {formatMs(ev.timestamp)}
                     </span>
                   </button>
@@ -351,7 +370,7 @@ export function ReplayAndEventFeed({
             })}
           </ul>
         )}
-      </section>
+      </HardwareBayPanel>
     </div>
   );
 }

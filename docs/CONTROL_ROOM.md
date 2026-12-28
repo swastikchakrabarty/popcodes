@@ -1,96 +1,104 @@
-# AegisMesh Control Room (Phase 5 & Phase 6 Showcase UI)
+# AegisMesh Control Room (Blender-First Hardware Console UI)
 
 The AegisMesh Control Room (`frontend/`) is a Next.js 15 App Router + strict TypeScript +
-Tailwind CSS security operations console framed around a **Brushed Champagne Gold & Deep
-Charcoal Hardware Architecture** and an **Interactive 3D Cartridge Apparatus**. Every metric,
-graph edge, claim span, and audit trace originates from FastAPI `/api/v1` responses or
-`/api/v1/ledger/stream` Server-Sent Events (SSE). When the backend is disconnected, the
-console switches calmly to a subtle **`Uplink: Offline`** standby indicator rather than
-displaying multi-panel red error walls.
+Tailwind CSS security operations console framed around a **Precision-Machined Brushed Champagne
+Gold (`#C7A978`) & Deep Recessed Obsidian (`#0B0D10`) Hardware Architecture** designed first in
+live Blender 5.3.1 (`AegisMesh_Console`) and translated cleanly across all six views. Every
+metric, review verification, contract finding, deposit balance, and audit log originates directly
+from FastAPI `/api/v1` endpoints or `/api/v1/ledger/stream` Server-Sent Events (SSE). When the
+backend is offline, the console surfaces a calm **`Disconnected`** standby status rather than
+displaying giant multi-panel red error walls.
 
 ## Topology & Proxy Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Browser (Control Room :3000 · Three.js + Hardware Console)"]
+    Browser["Browser (Control Room :3000 · Static Hardware Console + Dimensional Charts)"]
     Browser -->|"Client Ed25519 signing (@noble/ed25519)"| ClientSign["Canonical JSON SHA-256 Digest (memory-only keys)"]
     ClientSign -->|"POST signed envelopes"| NextProxy["Next.js Runtime Proxy (/api/[...path], /health -> AEGIS_API_ORIGIN)"]
     Browser -->|"GET + EventSource SSE"| NextProxy
     NextProxy -->|"Loopback proxy or CORSMiddleware (:8000)"| API["FastAPI v1 + SSE /ledger/stream"]
-    API --> SQLite[(SQLite WAL · Hash-Chained Ledger)]
+    API --> SQLite[(SQLite WAL · Audit Ledger)]
 ```
 
-## Stitch MCP Design System & Token Mapping
+## Blender Source, Exported Assets & Stitch Design System
 
-Generated via **Stitch MCP** (`stitch:create_design_system` + `stitch:update_design_system`,
-project `projects/745825082659790365`, asset `assets/1197325173084267921`, display name
-`"AegisMesh Champagne Gold Hardware & Obsidian Instrument"`) and mapped directly into CSS custom
-properties in [globals.css](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/globals.css)
-and [layout.tsx](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/layout.tsx):
+1. **Live Blender Source Scene**:
+   [assets/blender/aegismesh_console.blend](file:///home/jiniii/Desktop/hackathon/popcodes/assets/blender/aegismesh_console.blend)
+   (`Scene 'AegisMesh_Console'`, `128` beveled mesh parts, `4` tapered static luminous gold curve
+   strands, `7` studio area lights, `3` cameras — `9,698` vertices, `9,740` faces, zero animations
+   or drivers; unrelated `'Scene'` preserved intact).
+2. **Optimized Exported Web Assets (`144.8 KB` total payload)**:
+   - [studio_halo.webp](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/studio_halo.webp)
+     (`18.7 KB`, `1920x1080`): Warm amber studio cyclorama halo and tapered static gold filaments
+     rendered directly from Blender (`Camera_Front`).
+   - [aegis_core.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/aegis_core.glb)
+     (`8.6 KB`): Static beveled octagonal champagne-gold and jade hardware crest exported from
+     `NavRail_Crest_Housing` + `NavRail_Crest_Core_Emblem`, rendered once cleanly in
+     `AegisCoreCanvas.tsx` with zero `requestAnimationFrame` loops, ErrorBoundary recovery, and
+     static SVG fallback when WebGL is unavailable.
+   - [chart_cradle.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/chart_cradle.glb)
+     (`117.5 KB`): Sculptural 3D chart housing geometry (`05_ChartBay_3D`) whose physical relief—3
+     stepped lower terrace plinths, protruding left/right wing flanges, graduated Y-axis ticks,
+     cantilevered X-axis caliper rail, and smoked-glass visor—is translated cleanly into
+     `DimensionalChartStage` (`HardwarePrimitives.tsx`) around live data-driven Recharts visualizations.
+3. **Stitch MCP Design System**:
+   `stitch:create_design_system` + `stitch:update_design_system` (`projects/745825082659790365`,
+   asset `assets/6380593891368353253` — `"AegisMesh Precision Champagne Hardware (Blender Derived)"`)
+   mapped into [globals.css](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/globals.css)
+   and [layout.tsx](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/layout.tsx):
 
 | Design Role | Resolved Token | CSS Variable | Instrument Usage |
 | :--- | :--- | :--- | :--- |
-| Instrument Ground | `#0B0D10` (`#0C0E11`) | `--bg-ground` | Straight-on desktop viewport ground & recessed data wells |
-| Recessed Instrument Bay | `#171B20` (`#111317` / `#1A1C1F`) | `--bg-bay` | KPI cards, agent/auction/audit bays, 3D hardware enclosure |
-| Elevated Panel / Drawer | `#1F242B` (`#1E2023` / `#282A2D`) | `--bg-elevated` | Slide-over `InspectorDrawer`, hover rows, secondary menus |
-| Brushed Champagne Gold | `#C7A978` (`#E4C491` highlight) | `--chassis-gold` | Outer hardware chassis trims, active view rail, focus rings, CTAs |
-| Hairline Metallic Border | `rgba(199, 169, 120, 0.24)` | `--border-chassis` | Crisp hardware bay framing (`1px solid`) |
-| Restrained Jade | `#34D399` (`#45DFA4`) | `--status-jade` | `OPERATIONAL`, `ACTIVE`, `PASS`, `VALID`, signed handoffs |
-| Honey Amber | `#F59E0B` (`#FFBC66`) | `--status-honey` | `PROBATION`, `CHALLENGED`, retries, `Uplink: Offline` standby |
-| Coral Red | `#EF4444` (`#FFB4AB` / `#93000A`) | `--status-coral` | `REVOKED`, `QUARANTINED`, `UNVERIFIED_PAIR`, `FROZEN (423)` |
+| Studio Stage & Recessed Well | `#0B0D10` | `--bg-ground` | Obsidian interior screens, table wells, chart cavities |
+| Satin Graphite Bay | `#17191C` | `--bg-graphite` | Navigation rail, top bar, recessed modular bay housings |
+| Elevated Inspector Surface | `#1E2127` | `--bg-elevated` | Slide-over `InspectorDrawer` & secondary action popovers |
+| Brushed Champagne Gold | `#C7A978` (`#DFC38F` chamfer) | `--chassis-gold` | Outer hardware chassis, corner L-caps, axis rails, primary pads |
+| Warm Amber Studio Halo | `#D99B48` | `--studio-amber` | Soft perimeter studio lighting & curved backdrop strands |
+| Restrained Jade | `#34D399` | `--status-jade` | `OPERATIONAL`, `Verified`, `ACTIVE`, `PASS`, co-task handoffs |
+| Honey Amber | `#F59E0B` | `--status-honey` | `PROBATION`, `CHALLENGED`, `INSUFFICIENT_EVIDENCE`, standby |
+| Coral Red | `#EF4444` (`#FFB4AB` / `#93000A`) | `--status-coral` | `REVOKED`, `QUARANTINED`, `UNVERIFIED_PAIR`, `PAUSED (423)` |
 
-Typography uses `Inter` / `Geist` (`14px`–`16px` body copy, `22px`–`28px` view headings) paired
-with tabular `JetBrains Mono` strictly for hashes, agent/task IDs, offsets, and basis-point
-scores, plus visible `2px solid #E4C491` focus rings across interactive elements.
+## Six Customer-Friendly Navigation Views & Deliberate Removals
 
-## Blender 3D Assets & WebGL Apparatus (`AegisMeshWorld3D.tsx`)
+1. **Overview**: Displays System Health, Audit Ledger continuity (`Verified` + expandable record
+   details), Registered/Online Agents, Contract Audit counts, a **Dimensional Chart Stage** (`Agent
+   Trust & Security Collateral` plotting live trust scores and deposits), plain-English recent
+   activity, and the Registered Agents roster with `View details`. *(Removed: circular spinning
+   `AegisMeshWorld3D` orbital rings, Mini 3D On/Off toggle, and 2D Schematic toggle.)*
+2. **Agents**: Searchable directory with availability/status/capability/organization/deposit filters,
+   clear `View details` drawer inspection, and collapsible technical disclosures for Ed25519 keys,
+   key epochs, scopes, and capability schema digests.
+3. **Agent Selection**: Clear task selector, prominent **Selected Agent** card with plain-English
+   **`Why selected`** rationale, dimensional candidate bar chart, ranked alternates, **`Why rejected`**
+   explanations paired with machine reason codes, and submitted bids. For already completed or
+   closed tasks, displays recorded execution roles cleanly via `/executions` without triggering spurious
+   `409` calls against `/team`.
+4. **Contract Audits**: Unified task toolbar with status and `New Contract Audit`, `INSUFFICIENT_EVIDENCE`
+   refusal banner when zero clauses verify, side-by-side **Audit Report & Risk Summary** +
+   **Verified Findings & Source Evidence**, ordered **Agent Handoff History** list with real signed
+   receipts, and expandable signed contract submission console. *(Removed: upper React Flow `"Live
+   Execution DAG & Receipt Chain"` node graph.)*
+5. **Trust & Security**: Summary KPI pockets, side-by-side dimensional charts for **Security Deposit &
+   Collateral** and **Trust Score History**, Peer Review Verifications explaining blocked unverified
+   or same-organization pairs cleanly, Penalties & Restrictions list, and confirmable **Security
+   Controls** (`Pause Network`, `Resume Network`, `Recalculate Trust Scores`, and checkbox-gated `Execute
+   Kill Switch`). *(Removed: 9-node React Flow `"EigenTrust Relationship Graph & Stake Collateral"` diagram.)*
+6. **Activity & Audit History**: Task selector with **`Verify Audit History`**, cryptographic proof
+   pockets (Audit Ledger Integrity, Selection Replay, Handoff Receipt Proofs, Deterministic Replay
+   Hash), horizontal lifecycle progression, human-readable activity log, and live SSE **Security Feed**.
 
-- **Baked Hardware GLB Modules** (total payload **58,816 bytes < 150 KB**):
-  - [aegis_core.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/aegis_core.glb):
-    `336` vertices, `616` triangles, `41,956` bytes — brushed champagne-gold shield frame
-    housing a deep charcoal cavity and **3 vertical blade cartridges** (`Scout`, `Verifier`,
-    `Synthesizer`) with status LED strips.
-  - [station_pedestal.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/station_pedestal.glb):
-    `80` vertices, `156` triangles, `10,000` bytes — chamfered octagonal anodized dock
-    platform with champagne brass rim collar.
-  - [ledger_module.glb](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/public/assets/ledger_module.glb):
-    `48` vertices, `88` triangles, `6,860` bytes — stackable obsidian/brass ledger cartridge.
-- **Provenance**: Baked offline via local headless Blender **5.3.1** because `blender-mcp`
-  (`localhost:9876`) was offline/outdated on the host (`expected protocol 23`). Normals are
-  recalculated outward, transforms baked, and Draco disabled so `GLTFLoader` parses completely
-  offline.
-- **Hardware Apparatus & Fallback Rules**:
-  - Central 3-blade Shield Core flanked by 4 clickable perimeter docks (**Registry**,
-    **Discovery**, **Audit**, **Ledger**) joined via arched curved conduits and fiber-optic light
-    pulses.
-  - Optimized for Radeon Vega 8 / 6 GB RAM: DPR capped `<= 1.5`, procedural radial contact shadow
-    (zero shadow map fillrate overhead), clamped `OrbitControls` polar angles (`0.48`–`1.12`
-    rad), interactive **3D / 2D Schematic** toggle, `World3DErrorBoundary`,
-    `webglcontextlost`/`webglcontextrestored` handlers, and `prefers-reduced-motion` compliance.
+## Runtime Console Issue Fixes
 
-## Six Navigation Views & Hardened Flow Reconciliation
-
-1. **Overview**: 4 live KPI bays (`OPERATIONAL` / `FROZEN`, Ledger head `#N / VALID`, Registered
-   vs Online agents, Contract Audits), compact ~34% height interactive 3D hardware bay, concise
-   Agent Registry table (`View details` opening `InspectorDrawer`), and tail-window Ledger
-   Activity Feed (fetches `offset = max(0, head - 100)` so sequences beyond `#50` never get
-   skipped before SSE attach).
-2. **Agent Registry**: Full searchable/filterable directory separating Lifecycle and Presence,
-   inline identity card, `View details` forensic drawer, and Capability Explorer.
-3. **Discovery Auctions**: Candidate basis-point bar chart, deterministic 5-level tie-break
-   banner, **Autonomous Team Plan** (`GET /api/v1/tasks/{task_id}/team`), ranked alternates, and
-   `why_rejected` breakdown chips.
-4. **Audit DAG & Memos**: React Flow `Scout -> Verifier -> Synthesizer` DAG, signed co-task
-   receipts, `SIGNED HANDOFFS` vs `SIMULATION` indicator, side-by-side Risk Memorandum & Source
-   Span Evidence (`missing_policy_flags` surfaced clearly), `INSUFFICIENT_EVIDENCE` callout, and
-   an **expandable Signed Contract Submission Console** supporting partnerless autonomous team
-   execution (`aegismesh.team.v1`).
-5. **Trust & Governance**: EigenTrust graph (`UNVERIFIED_PAIR`, `SELF_CLUSTER_PENALTY`),
-   `stake_locked <= stake_total` & reputation charts, quarantine/slash/defect ledger, and
-   confirmable Operator Controls (visually secondary).
-6. **Replay & Security Feed**: `/api/v1/trace/{task_id}/replay` verifier, horizontal state
-   timeline, chronological trace table with click-to-inspect JSON metadata, and live SSE feed
-   supporting `VERIFIED_WORK_DEFECT` and `AUDIT_TEAM_DISCOVERED` events.
+- Eliminated the Next.js DevTools `"1 Issue"` exception (`TypeError: Cannot read properties of
+  undefined (reading 'x')` inside `AegisMeshWorld3DCanvas.useEffect.tick` ->
+  `CatmullRomCurve3.getPointAt`) by removing `AegisMeshWorld3D.tsx` and making `AegisCoreCanvas`
+  strictly single-frame static with zero animation loops.
+- Added [icon.svg](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/icon.svg) and
+  [route.ts](file:///home/jiniii/Desktop/hackathon/popcodes/frontend/src/app/favicon.ico/route.ts)
+  so `/favicon.ico` and app icon probes return `200` cleanly instead of `404`.
+- Guarded `GET /api/v1/tasks/{task_id}/team` behind live task statuses in `DiscoveryAuctionInspector`,
+  eliminating spurious `409` console errors on historical completed audits.
 
 ## Local Loopback & CORS Configuration
 

@@ -34,7 +34,7 @@ export function detectWebGLSupport(): boolean {
 export function AegisCoreFallback({
   frozen = false,
   connected = true,
-  reason = "Static hardware shield",
+  reason = "Static hardware crest",
   size = "sm",
 }: {
   frozen?: boolean;
@@ -42,15 +42,15 @@ export function AegisCoreFallback({
   reason?: string;
   size?: "sm" | "md";
 }) {
-  const dim = size === "md" ? 58 : 42;
+  const dim = size === "md" ? 56 : 42;
   const chassisGold = frozen ? "#EF4444" : "#C7A978";
   const statusLed = frozen ? "#EF4444" : connected ? "#34D399" : "#F59E0B";
   return (
     <div
       data-testid="aegis-core-fallback"
       aria-label={`Aegis Core emblem fallback (${reason})`}
-      title={`AegisMesh Instrument Crest (${reason})`}
-      className="relative flex shrink-0 items-center justify-center rounded-lg border border-[#C7A978]/35 bg-[#0B0D10]"
+      title="AegisMesh Hardware Security Crest"
+      className="relative flex shrink-0 items-center justify-center rounded-lg border border-[#C7A978]/45 bg-[#0B0D10] shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)]"
       style={{ width: dim, height: dim }}
     >
       <svg
@@ -62,21 +62,25 @@ export function AegisCoreFallback({
       >
         <rect
           x="5"
-          y="7"
+          y="5"
           width="38"
-          height="34"
-          rx="5"
-          fill="#171B20"
+          height="38"
+          rx="6"
+          fill="#17191C"
           stroke={chassisGold}
-          strokeWidth="1.75"
+          strokeWidth="2.2"
         />
-        {/* 3 Vertical Agent Blades: Scout | Verifier | Synthesizer */}
-        <rect x="11" y="14" width="6" height="20" rx="1.5" fill="#0B0D10" stroke={chassisGold} strokeWidth="1" />
-        <rect x="21" y="12" width="6" height="22" rx="1.5" fill="#0B0D10" stroke={chassisGold} strokeWidth="1" />
-        <rect x="31" y="14" width="6" height="20" rx="1.5" fill="#0B0D10" stroke={chassisGold} strokeWidth="1" />
-        <rect x="13" y="17" width="2" height="12" rx="1" fill="#C7A978" />
-        <rect x="23" y="15" width="2" height="15" rx="1" fill={statusLed} />
-        <rect x="33" y="17" width="2" height="12" rx="1" fill="#C7A978" />
+        <rect
+          x="13"
+          y="13"
+          width="22"
+          height="22"
+          rx="3"
+          fill="#0B0D10"
+          stroke="#DFC38F"
+          strokeWidth="1.8"
+        />
+        <rect x="20" y="20" width="8" height="8" rx="1.5" fill={statusLed} />
       </svg>
     </div>
   );
@@ -101,7 +105,7 @@ export class AegisCoreErrorBoundary extends Component<ErrorBoundaryProps, ErrorB
   }
 
   componentDidCatch() {
-    // Recover seamlessly with vector hardware crest.
+    // Recover seamlessly with static vector crest.
   }
 
   render() {
@@ -119,6 +123,10 @@ export class AegisCoreErrorBoundary extends Component<ErrorBoundaryProps, ErrorB
   }
 }
 
+/**
+ * Renders the static Blender-exported brushed champagne-gold & jade security crest GLB once
+ * with zero continuous animation frames or runtime GPU polling.
+ */
 function AegisCoreWebGLCanvas({
   frozen = false,
   connected = true,
@@ -129,36 +137,29 @@ function AegisCoreWebGLCanvas({
   const [contextLost, setContextLost] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const dim = size === "md" ? 58 : 42;
+  const dim = size === "md" ? 56 : 42;
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
     let disposed = false;
-    let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
-    let loadedGroup: THREE.Object3D | null = null;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
-    camera.position.set(0.3, 1.8, 3.6);
-    camera.lookAt(0, 0.05, 0);
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+    camera.position.set(0.32, 0.25, 2.55);
+    camera.lookAt(0, 0, 0);
 
-    const ambient = new THREE.AmbientLight(0xeef2f6, 1.1);
+    const ambient = new THREE.AmbientLight(0xeef2f6, 1.0);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(frozen ? 0xef4444 : 0xe4c491, 2.6);
-    keyLight.position.set(3.2, 4.2, 4.0);
+    const keyLight = new THREE.DirectionalLight(frozen ? 0xef4444 : 0xdfc38f, 2.8);
+    keyLight.position.set(-2.0, 2.6, 3.0);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(connected && !frozen ? 0x34d399 : 0xf59e0b, 1.4, 10);
-    rimLight.position.set(-2.4, -1.6, 2.4);
+    const rimLight = new THREE.PointLight(connected && !frozen ? 0x34d399 : 0xf59e0b, 1.2, 8);
+    rimLight.position.set(2.0, -1.2, 2.2);
     scene.add(rimLight);
 
     try {
@@ -178,14 +179,13 @@ function AegisCoreWebGLCanvas({
     const dom = renderer.domElement;
     dom.style.width = `${dim}px`;
     dom.style.height = `${dim}px`;
-    dom.setAttribute("aria-label", "AegisMesh 3D Cartridge Emblem");
+    dom.setAttribute("aria-label", "AegisMesh Static 3D Hardware Crest");
     container.innerHTML = "";
     container.appendChild(dom);
 
     const handleLost = (ev: Event) => {
       ev.preventDefault();
       setContextLost(true);
-      if (rafId) cancelAnimationFrame(rafId);
     };
     const handleRestored = () => {
       setContextLost(false);
@@ -198,24 +198,10 @@ function AegisCoreWebGLCanvas({
       "/assets/aegis_core.glb",
       (gltf) => {
         if (disposed) return;
-        loadedGroup = gltf.scene;
-        loadedGroup.rotation.set(0.15, -0.35, 0);
-        scene.add(loadedGroup);
+        const crest = gltf.scene;
+        crest.rotation.set(0.08, -0.18, 0);
+        scene.add(crest);
         renderer?.render(scene, camera);
-
-        if (!prefersReducedMotion) {
-          const start = performance.now();
-          const tick = (now: number) => {
-            if (disposed || contextLost) return;
-            const t = (now - start) * 0.001;
-            if (loadedGroup) {
-              loadedGroup.rotation.y = Math.sin(t * 0.7) * 0.38 - 0.15;
-            }
-            renderer?.render(scene, camera);
-            rafId = requestAnimationFrame(tick);
-          };
-          rafId = requestAnimationFrame(tick);
-        }
       },
       undefined,
       () => {
@@ -227,7 +213,6 @@ function AegisCoreWebGLCanvas({
 
     return () => {
       disposed = true;
-      if (rafId) cancelAnimationFrame(rafId);
       dom.removeEventListener("webglcontextlost", handleLost);
       dom.removeEventListener("webglcontextrestored", handleRestored);
       scene.traverse((obj) => {
@@ -261,7 +246,7 @@ function AegisCoreWebGLCanvas({
     <div
       ref={containerRef}
       data-testid="aegis-core-webgl"
-      className={`relative shrink-0 overflow-hidden rounded-lg border border-[#C7A978]/35 bg-[#0B0D10] ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-lg border border-[#C7A978]/45 bg-[#0B0D10] ${className}`}
       style={{ width: dim, height: dim }}
     />
   );

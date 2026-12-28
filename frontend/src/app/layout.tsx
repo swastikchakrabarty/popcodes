@@ -4,15 +4,15 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AegisMesh | Zero-Trust Agent Security Console",
+  title: "AegisMesh | Agent Security & Contract Audit Console",
   description:
-    "Cryptographically verified multi-agent marketplace, contract clause risk auditing, EigenTrust, and operator governance console.",
+    "Precision security console for verified AI agent selection, contract clause risk auditing, trust accountability, and operator safeguards.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#0B0D10] text-[#EEF2F6] antialiased selection:bg-[#C7A978]/30 selection:text-[#FFDEA9]">
+      <body className="aegis-studio-stage min-h-screen text-[#EEF2F6] antialiased selection:bg-[#C7A978]/35 selection:text-[#F3DBB0]">
         {children}
       </body>
     </html>

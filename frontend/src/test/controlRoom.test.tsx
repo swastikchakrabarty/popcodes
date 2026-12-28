@@ -3,16 +3,17 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { GET as faviconGet } from "@/app/favicon.ico/route";
 import { AegisCoreCanvas, AegisCoreErrorBoundary } from "@/components/AegisCoreCanvas";
-import { AegisMeshWorld3D } from "@/components/AegisMeshWorld3D";
 import { ControlRoomApp } from "@/components/ControlRoomApp";
+import { DiscoveryAuctionInspector } from "@/components/DiscoveryAuctionInspector";
 import {
-  buildExecutionDagGraph,
+  buildHandoffSteps,
   ExecutionDagAndContracts,
 } from "@/components/ExecutionDagAndContracts";
 import { InspectorDrawer } from "@/components/InspectorDrawer";
 import { NetworkOverview } from "@/components/NetworkOverview";
-import { buildTrustGraph, TrustAndGovernance } from "@/components/TrustAndGovernance";
+import { TrustAndGovernance } from "@/components/TrustAndGovernance";
 import { aegisApi, ApiError } from "@/lib/api";
 import { canonicalDigestBytes, canonicalDigestHex, canonicalJson } from "@/lib/canonical";
 import { signActionEnvelope, signOperatorEnvelope } from "@/lib/crypto";
@@ -170,8 +171,8 @@ describe("API Client Error States & SSE Frame Guard", () => {
   });
 });
 
-describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance UI", () => {
-  it("renders sleek Uplink: Offline standby pill instead of raw error walls and active freeze alert", () => {
+describe("Redesigned Hardware Views, Removed Visuals, INSUFFICIENT_EVIDENCE & Security Controls", () => {
+  it("renders calm Disconnected standby state without circular orbital 3D or Mini 3D toggles", () => {
     const { rerender } = render(
       <NetworkOverview
         connected={false}
@@ -188,8 +189,10 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getByTestId("world-uplink-pill")).toHaveTextContent(/Uplink: Offline/i);
-    expect(screen.getAllByText(/Standby/i).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("overview-connection-status")).toHaveTextContent(/Disconnected/i);
+    expect(screen.getByText(/Agent Trust & Security Collateral/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("aegis-world-fallback")).not.toBeInTheDocument();
+    expect(screen.queryByText(/2D Schematic/i)).not.toBeInTheDocument();
 
     rerender(
       <NetworkOverview
@@ -212,12 +215,12 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
         onRefresh={() => {}}
       />,
     );
-    expect(screen.getByText(/NETWORK FROZEN BY OPERATOR GOVERNANCE/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/emergency_audit/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/SSE: LIVE \(1 dropped\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/NETWORK PAUSED BY SECURITY CONTROLS/i)).toBeInTheDocument();
+    expect(screen.getByText(/PAUSED \(423\)/i)).toBeInTheDocument();
+    expect(screen.getByTestId("overview-connection-status")).toHaveTextContent(/Connected \(1 dropped\)/i);
   });
 
-  it("builds DAG nodes with retry/backup failover and renders INSUFFICIENT_EVIDENCE callout", async () => {
+  it("replaces Live Execution DAG graph with Agent Handoff History and preserves INSUFFICIENT_EVIDENCE refusal", async () => {
     const exec: ExecutionView = {
       execution_id: "exec_1",
       task_id: "audit_refusal",
@@ -265,14 +268,10 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
       completed_at: 1_800_000_001_000,
     };
 
-    const dag = buildExecutionDagGraph(exec);
-    expect(dag.nodes.map((n) => n.id)).toEqual([
-      "scout_primary",
-      "verifier",
-      "synthesizer",
-      "scout_backup",
-    ]);
-    expect(dag.edges.map((e) => e.id)).toContain("contradiction-retry");
+    const steps = buildHandoffSteps(exec);
+    expect(steps).toHaveLength(3);
+    expect(steps[1].label).toBe("Backup Escalation");
+    expect(steps[0].receiptId).toBe("rcpt_1");
 
     vi.spyOn(aegisApi, "listTaskExecutions").mockResolvedValue({
       items: [exec],
@@ -282,7 +281,7 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
     });
     vi.spyOn(aegisApi, "getExecutionArtifacts").mockResolvedValue([]);
 
-    render(
+    const { container } = render(
       <ExecutionDagAndContracts
         connected
         frozen
@@ -292,13 +291,16 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/INSUFFICIENT_EVIDENCE REFUSAL ENFORCED/i)).toBeInTheDocument();
+      expect(screen.getByText(/INSUFFICIENT_EVIDENCE Refusal Enforced/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/Agent Handoff History \(3 steps\)/i)).toBeInTheDocument();
     expect(screen.getByText(/claim_bad_span/i)).toBeInTheDocument();
     expect(screen.getByText(/FREEZE ACTIVE \(WRITES WILL RETURN 423\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Live Execution DAG/i)).not.toBeInTheDocument();
+    expect(container.querySelector(".react-flow")).toBeNull();
   });
 
-  it("constructs Trust Graph with UNVERIFIED_PAIR edges and protects Kill Switch via confirmation", async () => {
+  it("removes 9-node EigenTrust graph while keeping collateral charts, unverified review rejections, and Pause/Kill controls", async () => {
     const reviews: ReviewEdgeView[] = [
       {
         edge_id: "e1",
@@ -329,12 +331,6 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
         created_at: 1_800_000_000_000,
       },
     ];
-    const graph = buildTrustGraph(
-      [makeListing("scout_01"), makeListing("verifier_01"), makeListing("sybil_1"), makeListing("sybil_2")],
-      reviews,
-    );
-    expect(graph.edges[0].label).toBe("UNVERIFIED_PAIR");
-    expect(graph.edges[1].label).toBe("w=9500 bp");
 
     vi.spyOn(aegisApi, "getGovernanceReviews").mockResolvedValue({
       items: reviews,
@@ -370,7 +366,7 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
       has_more: false,
     });
 
-    render(
+    const { container } = render(
       <TrustAndGovernance
         connected
         agents={[makeListing("scout_01")]}
@@ -381,14 +377,89 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
 
     const killBtn = screen.getByRole("button", { name: /Execute Kill Switch/i });
     expect(killBtn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Pause Network/i })).toBeEnabled();
     await waitFor(() => {
-      expect(screen.getByText(/Edges: 2 · Slashes: 0/i)).toBeInTheDocument();
+      expect(screen.getByText(/Blocked: unverified interaction pair/i)).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole("checkbox"));
     expect(killBtn).toBeEnabled();
+    expect(screen.queryByText(/EigenTrust Relationship Graph/i)).not.toBeInTheDocument();
+    expect(container.querySelector(".react-flow")).toBeNull();
   });
 
-  it("renders ControlRoomApp shell and switches dashboard views cleanly", async () => {
+  it("displays clear Selected Agent rationale and Why rejected explanations without probing /team 409 on COMPLETED tasks", async () => {
+    const teamSpy = vi.spyOn(aegisApi, "getTaskTeam");
+    vi.spyOn(aegisApi, "getTaskRanking").mockResolvedValue({
+      discovery_id: "disc_1",
+      task_id: "audit_completed",
+      selected_agent: "scout_01",
+      selected_score: 9250,
+      ranked_candidates: [
+        {
+          agent_id: "scout_01",
+          bid_id: "bid_1",
+          score: 9250,
+          workload: 0,
+          components: {
+            capability_fit: 10000,
+            effective_trust: 9000,
+            available_capacity: 10000,
+            stake_sufficiency: 10000,
+            historical_reliability: 5000,
+          },
+          rejection_reasons: [],
+        },
+      ],
+      ranked_alternates: [],
+      rejected_candidates: [
+        {
+          agent_id: "sibling_scout",
+          bid_id: null,
+          score: null,
+          workload: 0,
+          components: {
+            capability_fit: 10000,
+            effective_trust: 0,
+            available_capacity: 10000,
+            stake_sufficiency: 0,
+            historical_reliability: 5000,
+          },
+          rejection_reasons: ["INSUFFICIENT_STAKE"],
+        },
+      ],
+      score_breakdowns: {},
+      rejection_reasons: { sibling_scout: ["INSUFFICIENT_STAKE"] },
+      evaluated_candidate_count: 2,
+      eligible_candidate_count: 1,
+      ranking_policy_version: "aegismesh.rank.v1",
+      ranking_configuration_hash: "1".repeat(64),
+      evaluation_timestamp: 1_800_000_000_000,
+      snapshot_hash: "3".repeat(64),
+      decision_hash: "2".repeat(64),
+    });
+    vi.spyOn(aegisApi, "getTaskBids").mockResolvedValue({
+      items: [],
+      limit: 50,
+      offset: 0,
+      has_more: false,
+    });
+    vi.spyOn(aegisApi, "listTaskExecutions").mockResolvedValue({
+      items: [],
+      limit: 5,
+      offset: 0,
+      has_more: false,
+    });
+
+    render(<DiscoveryAuctionInspector connected tasks={[makeTask("audit_completed", "COMPLETED")]} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Why selected:/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Why rejected: Available security deposit too low/i)).toBeInTheDocument();
+    expect(teamSpy).not.toHaveBeenCalled();
+  });
+
+  it("renders ControlRoomApp shell with exact 6 customer-friendly navigation labels and verifies audit history", async () => {
     vi.spyOn(aegisApi, "getHealth").mockResolvedValue({ status: "ok", service: "AegisMesh" });
     vi.spyOn(aegisApi, "getNetworkStatus").mockResolvedValue({
       frozen: false,
@@ -419,49 +490,7 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
     });
     vi.spyOn(aegisApi, "getLedgerEvents").mockResolvedValue({
       items: [],
-      limit: 50,
-      offset: 0,
-      has_more: false,
-    });
-    vi.spyOn(aegisApi, "getAgent").mockResolvedValue({
-      agent_id: "scout_01",
-      owner_id: "owner_scout_01",
-      public_key_ed25519: "A".repeat(44),
-      display_name: "Scout",
-      status: "ACTIVE",
-      key_epoch: 1,
-      created_at: 1,
-      updated_at: 1,
-      revoked_at: null,
-      reputation: 0.9,
-      stake_total: 500,
-      stake_locked: 0,
-      last_accepted_nonce: 1,
-    });
-    vi.spyOn(aegisApi, "getAgentTrust").mockResolvedValue({
-      agent_id: "scout_01",
-      owner_id: "owner_scout_01",
-      status: "ACTIVE",
-      reputation: 0.9,
-      effective_trust_bp: 9000,
-      stake_total: 500,
-      stake_locked: 0,
-      available_stake: 500,
-      defect_count: 0,
-      key_epoch: 1,
-      verified_edge_count: 1,
-      rejected_edge_count: 0,
-      self_cluster_penalized: false,
-    });
-    vi.spyOn(aegisApi, "getAgentCapabilities").mockResolvedValue({
-      items: [],
-      limit: 50,
-      offset: 0,
-      has_more: false,
-    });
-    vi.spyOn(aegisApi, "getAgentLeases").mockResolvedValue({
-      items: [],
-      limit: 50,
+      limit: 100,
       offset: 0,
       has_more: false,
     });
@@ -470,6 +499,18 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
     await waitFor(() => {
       expect(screen.getByText(/OPERATIONAL/i)).toBeInTheDocument();
     });
+
+    for (const label of [
+      "Overview",
+      "Agents",
+      "Agent Selection",
+      "Contract Audits",
+      "Trust & Security",
+      "Activity & Audit History",
+    ]) {
+      expect(screen.getByRole("tab", { name: label })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: /Mini 3D/i })).not.toBeInTheDocument();
 
     vi.spyOn(aegisApi, "replayTaskTrace").mockResolvedValue({
       task_id: "audit_1",
@@ -492,13 +533,18 @@ describe("Network Overview, 3D World Standby, INSUFFICIENT_EVIDENCE & Governance
       has_more: false,
     });
 
-    fireEvent.click(screen.getByRole("tab", { name: /Replay & Security Feed/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Activity & Audit History/i }));
     await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Verify Audit History/i })).toBeInTheDocument();
       expect(screen.getByText(/Deterministic Replay Hash/i)).toBeInTheDocument();
     });
   });
 
-  it("proxies /api/* and /health routes at runtime cleanly and returns 502 if upstream fails", async () => {
+  it("proxies /api/* and /health cleanly, serves /favicon.ico 200, and returns 502 if upstream fails", async () => {
+    const iconRes = faviconGet();
+    expect(iconRes.status).toBe(200);
+    expect(iconRes.headers.get("content-type")).toContain("image/svg+xml");
+
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ frozen: false }), {
         status: 200,
@@ -528,7 +574,7 @@ function BombChild(): never {
   throw new Error("Simulated WebGL runtime failure");
 }
 
-describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDrawer", () => {
+describe("AegisCoreCanvas Static Fallback, ErrorBoundary, Search Filter & InspectorDrawer", () => {
   it("renders static vector fallback when WebGL is unavailable and recovers inside ErrorBoundary", () => {
     const { rerender, unmount } = render(<AegisCoreCanvas connected frozen={false} />);
     expect(screen.getByTestId("aegis-core-fallback")).toHaveAttribute(
@@ -721,11 +767,6 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
       expect(screen.queryByTestId("inspector-drawer")).not.toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("tab", { name: /Agent Registry/i }));
-    const miniToggle = screen.getByRole("button", { name: /Mini 3D: Off/i });
-    fireEvent.click(miniToggle);
-    expect(screen.getByRole("button", { name: /Mini 3D: On/i })).toBeInTheDocument();
-
     vi.spyOn(aegisApi, "listTaskExecutions").mockResolvedValue({
       items: [],
       limit: 25,
@@ -738,34 +779,11 @@ describe("AegisCoreCanvas Fallback, ErrorBoundary, Search Filter & InspectorDraw
       expect(screen.getByRole("button", { name: /Sign & Submit Envelope/i })).toBeInTheDocument();
     });
     await waitFor(() => {
-      expect(screen.getByText(/No multi-agent execution runs recorded yet/i)).toBeInTheDocument();
+      expect(screen.getByText(/No completed or active contract audit run recorded yet/i)).toBeInTheDocument();
     });
     fireEvent.change(screen.getByRole("combobox", { name: /Submission action mode/i }), {
       target: { value: "execute_task" },
     });
     expect(screen.getByText(/Autonomous Team Discovery/i)).toBeInTheDocument();
-  });
-
-  it("renders 2D hardware schematic fallback with clickable bays in offline standby mode", () => {
-    const onSelect = vi.fn();
-    render(
-      <AegisMeshWorld3D
-        connected={false}
-        frozen={false}
-        agents={[makeListing("scout_01")]}
-        tasks={[makeTask("audit_1")]}
-        events={[]}
-        ledgerHead={{ sequence_number: 180, event_hash: "a".repeat(64) }}
-        onSelectStation={onSelect}
-      />,
-    );
-
-    expect(screen.getByTestId("aegis-world-fallback")).toBeInTheDocument();
-    expect(screen.getByTestId("world-uplink-pill")).toHaveTextContent(/Uplink: Offline/i);
-
-    fireEvent.click(screen.getByRole("button", { name: /^Discovery\b/i }));
-    expect(onSelect).toHaveBeenCalledWith("auctions");
-    fireEvent.click(screen.getByRole("button", { name: /^Ledger\b/i }));
-    expect(onSelect).toHaveBeenCalledWith("replay");
   });
 });

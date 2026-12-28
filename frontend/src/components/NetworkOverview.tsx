@@ -9,7 +9,15 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { aegisApi } from "@/lib/api";
 import type { StreamStatus } from "@/lib/stream";
@@ -22,7 +30,12 @@ import type {
   TaskSpec,
   Verification,
 } from "@/lib/types";
-import { AegisMeshWorld3D, type DioramaStationId } from "./AegisMeshWorld3D";
+import {
+  describeEventType,
+  DimensionalChartStage,
+  HardwareBayPanel,
+  HardwareKpiPocket,
+} from "./HardwarePrimitives";
 import type { InspectorItem } from "./InspectorDrawer";
 import { formatMs, LifecycleBadge, PresenceBadge, shortHash } from "./StatusBadges";
 
@@ -41,56 +54,8 @@ interface NetworkOverviewProps {
   malformedStreamCount: number;
   globalQuery?: string;
   onRefresh: () => void;
-  onSelectStation?: (station: DioramaStationId) => void;
+  onNavigate?: (view: "registry" | "auctions" | "executions" | "trust" | "replay") => void;
   onInspectItem?: (item: InspectorItem) => void;
-  forceFallback3D?: boolean;
-}
-
-const STREAM_BADGE: Record<StreamStatus, string> = {
-  live: "border-[#34D399]/45 bg-[#34D399]/10 text-[#34D399]",
-  connecting: "border-[#C7A978]/45 bg-[#C7A978]/12 text-[#E4C491]",
-  reconnecting: "border-[#F59E0B]/45 bg-[#F59E0B]/10 text-[#FFBC66]",
-  disconnected: "border-[#F59E0B]/45 bg-[#0B0D10] text-[#F59E0B]",
-};
-
-function KpiSparkline({
-  data,
-  color,
-  id,
-}: {
-  data: Array<{ idx: number; val: number }>;
-  color: string;
-  id: string;
-}) {
-  if (data.length < 2) {
-    return (
-      <div className="mt-2.5 flex h-7 items-center border-t border-dashed border-[#EEF2F6]/10 pt-1 font-mono text-xs text-[#9AA4B2]">
-        {data.length === 1 ? `1 point (${data[0].val})` : "Standby"}
-      </div>
-    );
-  }
-  return (
-    <div className="mt-2.5 h-8 w-full">
-      <ResponsiveContainer width="100%" height={32}>
-        <AreaChart data={data} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.35} />
-              <stop offset="95%" stopColor={color} stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <Area
-            type="monotone"
-            dataKey="val"
-            stroke={color}
-            strokeWidth={1.6}
-            fill={`url(#${id})`}
-            isAnimationActive={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
 }
 
 export function NetworkOverview({
@@ -108,9 +73,8 @@ export function NetworkOverview({
   malformedStreamCount,
   globalQuery = "",
   onRefresh,
-  onSelectStation,
+  onNavigate,
   onInspectItem,
-  forceFallback3D = false,
 }: NetworkOverviewProps) {
   const onlineAgents = agents.filter(
     (a) => a.availability === "ONLINE" || a.availability === "BUSY",
@@ -137,25 +101,18 @@ export function NetworkOverview({
     ? events.filter(
         (e) =>
           e.event_type.toLowerCase().includes(q) ||
+          describeEventType(e.event_type).toLowerCase().includes(q) ||
           (e.actor_id ?? "").toLowerCase().includes(q) ||
           (e.task_id ?? "").toLowerCase().includes(q),
       )
     : events;
 
-  const trustSeries = connected
-    ? agents.slice(0, 12).map((a, idx) => ({ idx, val: a.reputation }))
-    : [];
-  const stakeSeries = connected
-    ? agents.slice(0, 12).map((a, idx) => ({ idx, val: a.available_stake }))
-    : [];
-  const ledgerSeries = connected
-    ? [...events]
-        .slice(0, 12)
-        .reverse()
-        .map((e, idx) => ({ idx, val: e.sequence_number }))
-    : [];
-  const taskSeries = connected
-    ? tasks.slice(0, 12).map((t, idx) => ({ idx, val: t.priority }))
+  const postureChartData = connected
+    ? agents.slice(0, 10).map((a) => ({
+        agent_id: a.agent_id,
+        trustScore: a.reputation,
+        collateral: a.available_stake,
+      }))
     : [];
 
   async function inspectAgent(agent: Listing) {
@@ -185,39 +142,67 @@ export function NetworkOverview({
       {/* Compact Instrument Sync Bar */}
       <div className="aegis-chassis flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C7A978]/40 bg-[#C7A978]/12 text-[#C7A978]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#C7A978]/45 bg-[#0B0D10] text-[#DFC38F]">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
             <p className="text-sm font-semibold text-[#EEF2F6]">
               {connected && health
-                ? `Verified Session · ${health.service} (${health.status})`
+                ? networkStatus?.frozen
+                  ? `Security Pause Active · ${health.service}`
+                  : `System Healthy · ${health.service} Live`
                 : errorMessage
-                  ? `Uplink Offline — ${errorMessage}`
+                  ? `Disconnected — ${errorMessage}`
                   : "Standby Mode — Awaiting Backend Uplink"}
             </p>
-            <p className="text-xs text-[#9AA4B2]">
-              Zero-trust marketplace telemetry sampled from local SQLite WAL ledger
+            <p className="text-xs text-[#A1ABBC]">
+              Real-time contract auditing, agent trust verification, and tamper-evident audit logs
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           <span
-            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs ${STREAM_BADGE[streamStatus]}`}
+            data-testid="overview-connection-status"
+            className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+              networkStatus?.frozen
+                ? "text-[#FFB4AB]"
+                : connected && streamStatus === "live"
+                  ? "text-[#34D399]"
+                  : connected
+                    ? "text-[#DFC38F]"
+                    : "text-[#F59E0B]"
+            }`}
           >
-            <Activity className="h-3.5 w-3.5" />
-            SSE: {streamStatus.toUpperCase()}
+            <span
+              className={`h-2 w-2 rounded-full ${
+                networkStatus?.frozen
+                  ? "bg-[#EF4444]"
+                  : connected && streamStatus === "live"
+                    ? "bg-[#34D399]"
+                    : connected
+                      ? "bg-[#DFC38F]"
+                      : "bg-[#F59E0B]"
+              }`}
+            />
+            {connected
+              ? streamStatus === "live"
+                ? "Connected"
+                : streamStatus === "reconnecting"
+                  ? "Reconnecting"
+                  : "Connected"
+              : "Disconnected"}
             {malformedStreamCount > 0 ? ` (${malformedStreamCount} dropped)` : ""}
           </span>
+
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7A978]/40 bg-[#0B0D10] px-3 py-1.5 text-sm font-medium text-[#EEF2F6] transition hover:border-[#E4C491] hover:text-[#FFDEA9] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C7A978]/45 bg-[#0B0D10] px-3 py-1.5 text-sm font-medium text-[#EEF2F6] transition hover:border-[#DFC38F] hover:text-[#F3DBB0] disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
+            <RefreshCw className="h-3.5 w-3.5" />
+            {loading ? "Refreshing..." : "Refresh"}
           </button>
         </div>
       </div>
@@ -230,251 +215,336 @@ export function NetworkOverview({
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#EF4444]" />
             <div>
-              <p className="font-mono text-xs font-bold tracking-wider text-[#FFDBD7]">
-                NETWORK FROZEN BY OPERATOR GOVERNANCE (HTTP 423 ON WRITES)
+              <p className="text-xs font-bold tracking-wide text-[#FFDBD7]">
+                NETWORK PAUSED BY SECURITY CONTROLS (HTTP 423 ON WRITES)
               </p>
               <p className="mt-0.5 text-sm text-[#FFB4AB]">
-                Reason: {networkStatus.reason ?? "Emergency containment"} · By{" "}
+                Reason: {networkStatus.reason ?? "Emergency containment"} · Authorized by{" "}
                 <span className="font-mono">{networkStatus.updated_by ?? "operator"}</span> ·{" "}
                 {formatMs(networkStatus.updated_at)}
               </p>
             </div>
           </div>
-          <span className="rounded border border-[#EF4444]/50 bg-[#0B0D10] px-2.5 py-1 font-mono text-xs text-[#FFB4AB]">
-            READ FORENSICS ACTIVE
+          <span className="rounded border border-[#EF4444]/50 bg-[#0B0D10] px-2.5 py-1 text-xs font-medium text-[#FFB4AB]">
+            Read-Only Forensics Active
           </span>
         </div>
       )}
 
-      {/* 4 Hardware Instrument KPI Bays */}
+      {/* 4 Precision Recessed Obsidian KPI Bays */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="aegis-bay p-4">
-          <div className="flex items-center justify-between text-sm text-[#9AA4B2]">
-            <span>Governance State</span>
-            <ShieldAlert className="h-4 w-4 text-[#C7A978]" />
-          </div>
-          <p
-            className={`mt-1.5 font-mono text-xl font-semibold tabular-nums ${
-              !connected || !networkStatus
-                ? "text-[#F59E0B]"
-                : networkStatus.frozen
-                  ? "text-[#EF4444]"
-                  : "text-[#34D399]"
-            }`}
-          >
-            {!connected || !networkStatus
+        <HardwareKpiPocket
+          label="Network Status"
+          value={
+            !connected || !networkStatus
               ? "Standby"
               : networkStatus.frozen
-                ? "FROZEN (423)"
-                : "OPERATIONAL"}
-          </p>
-          <p className="mt-1 truncate text-xs text-[#9AA4B2]">
-            {networkStatus?.reason
+                ? "PAUSED (423)"
+                : "OPERATIONAL"
+          }
+          hint={
+            networkStatus?.reason
               ? `Last action: ${networkStatus.reason}`
               : connected
-                ? "No active freeze lock"
-                : "Awaiting governance telemetry"}
-          </p>
-          <KpiSparkline data={stakeSeries} color="#C7A978" id="kpiStakeGrad" />
-        </div>
+                ? "All audit & trust pipelines active"
+                : "Awaiting local API connection"
+          }
+          tone={
+            !connected || !networkStatus
+              ? "warning"
+              : networkStatus.frozen
+                ? "danger"
+                : "healthy"
+          }
+          icon={<ShieldCheck className="h-4 w-4 text-[#C7A978]" />}
+        />
 
-        <div className="aegis-bay p-4">
-          <div className="flex items-center justify-between text-sm text-[#9AA4B2]">
-            <span>Hash-Chained Ledger</span>
-            <Database className="h-4 w-4 text-[#C7A978]" />
-          </div>
-          <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-[#EEF2F6]">
-            {!connected || !ledgerHead
+        <HardwareKpiPocket
+          label="Audit Ledger"
+          value={
+            !connected || !ledgerHead
               ? "Standby"
-              : `#${ledgerHead.sequence_number} / ${verification?.valid ? "VALID" : "VERIFYING"}`}
-          </p>
-          <p className="mt-1 truncate font-mono text-xs text-[#9AA4B2]">
-            {verification
+              : `${verification?.valid ? "Verified" : "Check Required"} · ${ledgerHead.sequence_number}`
+          }
+          hint={
+            verification
               ? verification.valid
-                ? `${verification.verified_count} verified · ${shortHash(ledgerHead?.event_hash)}`
-                : `BROKEN @ #${verification.first_invalid ?? "?"}`
-              : "Awaiting chain verification"}
-          </p>
-          <KpiSparkline data={ledgerSeries} color="#34D399" id="kpiLedgerGrad" />
-        </div>
+                ? `${verification.verified_count} chained records · ${shortHash(ledgerHead?.event_hash)}`
+                : `Broken integrity near #${verification.first_invalid ?? "?"}`
+              : "Tamper-evident hash chain verification"
+          }
+          tone={!connected ? "neutral" : verification?.valid ? "healthy" : "danger"}
+          icon={<Database className="h-4 w-4 text-[#C7A978]" />}
+        />
 
-        <div className="aegis-bay p-4">
-          <div className="flex items-center justify-between text-sm text-[#9AA4B2]">
-            <span>Registered Agents</span>
-            <Activity className="h-4 w-4 text-[#34D399]" />
-          </div>
-          <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-[#EEF2F6]">
-            {!connected ? "Standby" : `${agents.length} registered · ${onlineAgents} online`}
-          </p>
-          <p className="mt-1 font-mono text-xs text-[#9AA4B2]">
-            {connected
+        <HardwareKpiPocket
+          label="Agents"
+          value={!connected ? "Standby" : `${agents.length} registered · ${onlineAgents} online`}
+          hint={
+            connected
               ? `Probation: ${probationAgents} · Quarantined/Revoked: ${revokedOrQuarantined}`
-              : "Registry standing by"}
-          </p>
-          <KpiSparkline data={trustSeries} color="#34D399" id="kpiTrustGrad" />
-        </div>
+              : "Agent directory standing by"
+          }
+          tone={!connected ? "neutral" : revokedOrQuarantined > 0 ? "gold" : "healthy"}
+          icon={<Activity className="h-4 w-4 text-[#34D399]" />}
+        />
 
-        <div className="aegis-bay p-4">
-          <div className="flex items-center justify-between text-sm text-[#9AA4B2]">
-            <span>Contract Audits</span>
-            <ShieldCheck className="h-4 w-4 text-[#C7A978]" />
-          </div>
-          <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-[#EEF2F6]">
-            {!connected ? "Standby" : `${tasks.length} tasks · ${completedTasks} completed`}
-          </p>
-          <p className="mt-1 font-mono text-xs text-[#9AA4B2]">
-            {connected ? `In flight: ${activeTasks} · Completed: ${completedTasks}` : "Audit pipeline standing by"}
-          </p>
-          <KpiSparkline data={taskSeries} color="#C7A978" id="kpiTaskGrad" />
-        </div>
+        <HardwareKpiPocket
+          label="Contract Audits"
+          value={!connected ? "Standby" : `${tasks.length} tasks · ${completedTasks} audited`}
+          hint={
+            connected
+              ? `Active in progress: ${activeTasks} · Completed: ${completedTasks}`
+              : "Contract auditing pipeline ready"
+          }
+          tone="gold"
+          icon={<ShieldAlert className="h-4 w-4 text-[#C7A978]" />}
+        />
       </div>
 
-      {/* Compact 3D Isometric Hardware Apparatus (~34% Desktop Height) */}
-      <AegisMeshWorld3D
-        connected={connected}
-        frozen={Boolean(networkStatus?.frozen)}
-        agents={agents}
-        tasks={tasks}
-        events={events}
-        ledgerHead={ledgerHead}
-        onSelectStation={onSelectStation}
-        forceFallback={forceFallback3D}
-      />
-
-      {/* Lower Split Deck: Readable Agent Registry Summary + Compact Ledger Feed */}
+      {/* Reclaimed Centerpiece Row: Dimensional Chart Cradle + Activity Feed */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="aegis-bay p-4 xl:col-span-7">
-          <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-3">
-            <div>
-              <h2 className="font-display text-base font-semibold text-[#EEF2F6]">
-                Registered Agents ({visibleAgents.length})
-              </h2>
-              <p className="text-xs text-[#9AA4B2]">
-                Inspect keys, epochs, capability leases, and live concurrency slots.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onSelectStation?.("registry")}
-              className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 font-mono text-xs text-[#E4C491] hover:border-[#E4C491]"
-            >
-              Open Registry
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {!connected ? (
-            <p className="mt-4 rounded border border-dashed border-[#EEF2F6]/12 bg-[#0B0D10] p-5 text-center text-sm text-[#9AA4B2]">
-              Standby mode — agent roster loads once API uplink connects.
-            </p>
-          ) : visibleAgents.length === 0 ? (
-            <p className="mt-4 text-sm text-[#9AA4B2]">No agents match filter criteria.</p>
-          ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
-                <thead className="border-b border-[#EEF2F6]/10 text-[#9AA4B2]">
-                  <tr>
-                    <th className="py-2 pr-3">Agent</th>
-                    <th className="py-2 pr-3">Lifecycle</th>
-                    <th className="py-2 pr-3">Presence</th>
-                    <th className="py-2 pr-3 text-right">Trust</th>
-                    <th className="py-2 pr-3 text-right">Stake</th>
-                    <th className="py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EEF2F6]/8 text-[#EEF2F6]">
-                  {visibleAgents.slice(0, 6).map((agent) => (
-                    <tr key={agent.agent_id} className="hover:bg-[#1F242B]">
-                      <td className="py-2 pr-3">
-                        <div className="font-semibold">{agent.agent_id}</div>
-                        <div className="text-[#9AA4B2]">{agent.owner_id}</div>
-                      </td>
-                      <td className="py-2 pr-3">
-                        <LifecycleBadge status={agent.status} />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <PresenceBadge availability={agent.availability} />
-                      </td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-[#E4C491]">
-                        {agent.reputation} bp
-                      </td>
-                      <td className="py-2 pr-3 text-right tabular-nums text-[#34D399]">
-                        {agent.available_stake}
-                      </td>
-                      <td className="py-2 text-right">
-                        <button
-                          type="button"
-                          aria-label={`View details ${agent.agent_id}`}
-                          onClick={() => void inspectAgent(agent)}
-                          className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2 py-1 text-xs text-[#E4C491] hover:border-[#E4C491]"
-                        >
-                          View details
-                          <ExternalLink className="h-3 w-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <div className="xl:col-span-7">
+          <DimensionalChartStage
+            title="Agent Trust & Security Collateral"
+            subtitle="Live agent reputation scores alongside available collateral deposits"
+            unitLabel="Trust 0–10,000 bp"
+            legend={[
+              { label: "Trust Score (bp)", color: "#DFC38F" },
+              { label: "Available Deposit", color: "#34D399" },
+            ]}
+            headerRight={
+              <button
+                type="button"
+                onClick={() => onNavigate?.("trust")}
+                className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
+              >
+                Trust &amp; Security
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            }
+            emptyMessage={
+              !connected
+                ? "Connect to the local server to chart verified agent trust and collateral metrics."
+                : postureChartData.length === 0
+                  ? "No registered agents found yet."
+                  : null
+            }
+          >
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart
+                data={postureChartData}
+                margin={{ top: 14, right: 8, bottom: 26, left: 0 }}
+              >
+                <CartesianGrid stroke="rgba(199,169,120,0.10)" strokeDasharray="3 3" vertical={false} />
+                <XAxis
+                  dataKey="agent_id"
+                  interval={0}
+                  angle={-22}
+                  textAnchor="end"
+                  height={46}
+                  stroke="#A1ABBC"
+                  fontSize={11}
+                  tickLine={false}
+                />
+                <YAxis
+                  yAxisId="trust"
+                  domain={[0, 10000]}
+                  stroke="#A1ABBC"
+                  fontSize={11}
+                  tickLine={false}
+                />
+                <YAxis
+                  yAxisId="stake"
+                  orientation="right"
+                  stroke="#34D399"
+                  fontSize={11}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#14171C",
+                    borderColor: "rgba(199,169,120,0.42)",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Bar
+                  yAxisId="trust"
+                  dataKey="trustScore"
+                  name="Trust Score (bp)"
+                  fill="#C7A978"
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                />
+                <Bar
+                  yAxisId="stake"
+                  dataKey="collateral"
+                  name="Available Deposit"
+                  fill="#34D399"
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </DimensionalChartStage>
         </div>
 
-        <div className="aegis-bay p-4 xl:col-span-5">
-          <div className="flex items-center justify-between border-b border-[#EEF2F6]/10 pb-3">
-            <div>
-              <h2 className="font-display text-base font-semibold text-[#EEF2F6]">
-                Recent Ledger Activity
-              </h2>
-              <p className="text-xs text-[#9AA4B2]">
-                Hash-chained events in reverse chronological sequence order.
-              </p>
-            </div>
+        <HardwareBayPanel
+          className="xl:col-span-5"
+          title="Recent Security & Audit Activity"
+          subtitle="Latest recorded events across selection, audits, and safeguards"
+          headerAction={
             <button
               type="button"
-              onClick={() => onSelectStation?.("replay")}
-              className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 font-mono text-xs text-[#E4C491] hover:border-[#E4C491]"
+              onClick={() => onNavigate?.("replay")}
+              className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
             >
-              Replay &amp; Feed
+              Audit History
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
-          </div>
-
+          }
+        >
           {!connected ? (
-            <p className="mt-4 rounded border border-dashed border-[#EEF2F6]/12 bg-[#0B0D10] p-5 text-center text-sm text-[#9AA4B2]">
-              Standby mode — streaming ledger tail awaits uplink.
+            <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+              Standby — live activity feed loads once backend API connects.
             </p>
           ) : visibleEvents.length === 0 ? (
-            <p className="mt-4 text-sm text-[#9AA4B2]">No recent ledger events recorded.</p>
+            <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+              No matching audit ledger activity found.
+            </p>
           ) : (
-            <ul className="mt-3 space-y-2 font-mono text-xs">
-              {visibleEvents.slice(0, 6).map((ev) => (
-                <li key={ev.sequence_number}>
-                  <button
-                    type="button"
-                    onClick={() => onInspectItem?.({ kind: "event", event: ev })}
-                    className="flex w-full items-center justify-between gap-2 rounded border border-[#EEF2F6]/10 bg-[#0B0D10] px-3 py-2 text-left transition hover:border-[#C7A978]/45"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="tabular-nums text-[#C7A978]">#{ev.sequence_number}</span>
-                        <span className="truncate font-semibold text-[#EEF2F6]">
-                          {ev.event_type}
-                        </span>
+            <ul className="space-y-2">
+              {visibleEvents.slice(0, 6).map((ev) => {
+                const isAlert =
+                  ev.event_type.includes("SLASH") ||
+                  ev.event_type.includes("KILLED") ||
+                  ev.event_type.includes("FROZEN") ||
+                  ev.event_type.includes("REJECTED") ||
+                  ev.event_type.includes("DEFECT");
+                return (
+                  <li key={ev.sequence_number}>
+                    <button
+                      type="button"
+                      onClick={() => onInspectItem?.({ kind: "event", event: ev })}
+                      className="aegis-well flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:border-[#DFC38F]/50 hover:bg-[#14171D]"
+                    >
+                      <div className="min-w-0">
+                        <p
+                          className={`truncate text-sm font-medium ${
+                            isAlert ? "text-[#FFB4AB]" : "text-[#EEF2F6]"
+                          }`}
+                        >
+                          {describeEventType(ev.event_type)}
+                        </p>
+                        <p className="truncate font-mono text-xs text-[#A1ABBC]">
+                          #{ev.sequence_number} · {ev.actor_id ?? "system"}
+                          {ev.task_id ? ` · ${ev.task_id}` : ""}
+                        </p>
                       </div>
-                      <p className="truncate text-[#9AA4B2]">
-                        {ev.actor_id ?? "system"}
-                        {ev.task_id ? ` · ${ev.task_id}` : ""}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-[#9AA4B2]">{shortHash(ev.event_hash)}</span>
-                  </button>
-                </li>
-              ))}
+                      <span className="shrink-0 font-mono text-xs text-[#C7A978]">
+                        {shortHash(ev.event_hash)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
-        </div>
+        </HardwareBayPanel>
       </div>
+
+      {/* Bottom Full-Width Agent Overview Roster */}
+      <HardwareBayPanel
+        title={`Registered Agents (${visibleAgents.length})`}
+        subtitle="Verified identities, availability, trust standing, and collateral deposits"
+        headerAction={
+          <button
+            type="button"
+            onClick={() => onNavigate?.("registry")}
+            className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
+          >
+            Manage Agents
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        }
+      >
+        {!connected ? (
+          <p className="aegis-well p-6 text-center text-sm text-[#A1ABBC]">
+            Standby — registered agent directory loads once API uplink connects.
+          </p>
+        ) : visibleAgents.length === 0 ? (
+          <p className="p-4 text-sm text-[#A1ABBC]">No agents match your current filter.</p>
+        ) : (
+          <div className="aegis-well overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#C7A978]/15 bg-[#14171C] text-xs font-medium text-[#A1ABBC]">
+                <tr>
+                  <th className="px-3.5 py-2.5">Agent Identity</th>
+                  <th className="px-3.5 py-2.5">Capabilities</th>
+                  <th className="px-3.5 py-2.5">Status</th>
+                  <th className="px-3.5 py-2.5">Presence</th>
+                  <th className="px-3.5 py-2.5 text-right">Trust Score</th>
+                  <th className="px-3.5 py-2.5 text-right">Deposit</th>
+                  <th className="px-3.5 py-2.5 text-right">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF2F6]/8 text-[#EEF2F6]">
+                {visibleAgents.slice(0, 8).map((agent) => (
+                  <tr key={agent.agent_id} className="hover:bg-[#191C22]">
+                    <td className="px-3.5 py-2.5">
+                      <div className="font-mono text-xs font-semibold text-[#EEF2F6]">
+                        {agent.agent_id}
+                      </div>
+                      <div className="text-xs text-[#A1ABBC]">{agent.owner_id}</div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        {agent.capabilities.slice(0, 2).map((cap) => (
+                          <span
+                            key={cap}
+                            className="rounded border border-[#EEF2F6]/10 bg-[#14171C] px-2 py-0.5 font-mono text-xs text-[#A1ABBC]"
+                          >
+                            {cap}
+                          </span>
+                        ))}
+                        {agent.capabilities.length > 2 && (
+                          <span className="font-mono text-xs text-[#A1ABBC]">
+                            +{agent.capabilities.length - 2}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <LifecycleBadge status={agent.status} />
+                    </td>
+                    <td className="px-3.5 py-2.5">
+                      <PresenceBadge availability={agent.availability} />
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums text-[#DFC38F]">
+                      {agent.reputation} bp
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums text-[#34D399]">
+                      {agent.available_stake}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right">
+                      <button
+                        type="button"
+                        aria-label={`View details ${agent.agent_id}`}
+                        onClick={() => void inspectAgent(agent)}
+                        className="inline-flex items-center gap-1 rounded border border-[#C7A978]/35 bg-[#0B0D10] px-2.5 py-1 text-xs font-medium text-[#DFC38F] hover:border-[#DFC38F]"
+                      >
+                        View details
+                        <ExternalLink className="h-3 w-3" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </HardwareBayPanel>
     </section>
   );
 }

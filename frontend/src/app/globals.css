@@ -1,33 +1,36 @@
 @import "tailwindcss";
-@import "@xyflow/react/dist/style.css";
 
-/* Stitch MCP Design System: assets/1197325173084267921 ("AegisMesh Champagne Gold Hardware & Obsidian Instrument") */
+/* Stitch MCP Design System: assets/6380593891368353253 ("AegisMesh Precision Champagne Hardware") */
 :root {
   color-scheme: dark;
-  --stitch-surface-lowest: #0c0e11;
-  --stitch-background: #111317;
-  --stitch-surface-low: #1a1c1f;
-  --stitch-surface: #1e2023;
-  --stitch-surface-high: #282a2d;
-  --stitch-surface-highest: #333538;
-  --stitch-primary: #e4c491;
+  --stitch-surface-lowest: #0b0d10;
+  --stitch-background: #0e1014;
+  --stitch-surface-low: #14171c;
+  --stitch-surface: #17191c;
+  --stitch-surface-high: #1e2127;
+  --stitch-surface-highest: #282c34;
+  --stitch-primary: #dfC38f;
   --stitch-primary-container: #c7a978;
-  --stitch-primary-fixed: #ffdea9;
-  --stitch-secondary: #45dfa4;
-  --stitch-tertiary: #ffbc66;
+  --stitch-primary-fixed: #f3dbb0;
+  --stitch-secondary: #34d399;
+  --stitch-tertiary: #d99b48;
   --stitch-error: #ffb4ab;
   --stitch-error-container: #93000a;
   --stitch-outline-variant: #4d463b;
 
-  /* Hardware Security Instrument Tokens */
+  /* Precision Blender-Derived Hardware Tokens */
   --chassis-gold: #c7a978;
-  --chassis-highlight: #e4c491;
+  --chassis-highlight: #dfc38f;
+  --chassis-bronze: #7a623f;
+  --studio-amber: #d99b48;
   --bg-ground: #0b0d10;
-  --bg-bay: #171b20;
-  --bg-elevated: #1f242b;
+  --bg-graphite: #17191c;
+  --bg-espresso: #15120f;
+  --bg-elevated: #1e2127;
   --text-primary: #eef2f6;
-  --text-secondary: #9aa4b2;
-  --border-chassis: rgba(199, 169, 120, 0.24);
+  --text-secondary: #a1abbc;
+  --border-chassis: rgba(199, 169, 120, 0.34);
+  --border-gold-strong: rgba(223, 195, 143, 0.56);
   --border-bay: rgba(238, 242, 246, 0.08);
   --status-jade: #34d399;
   --status-honey: #f59e0b;
@@ -41,16 +44,24 @@
 html,
 body {
   min-height: 100%;
-  background-color: var(--bg-ground);
-  background-image:
-    radial-gradient(ellipse 58% 42% at 50% 0%, rgba(199, 169, 120, 0.07), transparent 68%),
-    linear-gradient(180deg, #0b0d10 0%, #101318 100%);
+  background-color: #07080a;
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.aegis-studio-stage {
+  background-color: #07080a;
+  background-image:
+    radial-gradient(ellipse 64% 48% at 78% 12%, rgba(217, 155, 72, 0.14), transparent 64%),
+    radial-gradient(ellipse 52% 40% at 14% 88%, rgba(201, 126, 46, 0.11), transparent 62%),
+    url("/assets/studio_halo.webp");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
 }
 
 h1,
@@ -70,38 +81,108 @@ pre,
   font-variant-numeric: tabular-nums;
 }
 
-/* Brushed Champagne-Gold Metallic Hardware Bezel enclosing Deep Charcoal Bays */
+/* Outer Precision-Machined Brushed Champagne-Gold Chassis Envelope */
+.aegis-hardware-shell {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(223, 195, 143, 0.48) 0%,
+    rgba(199, 169, 120, 0.34) 24%,
+    rgba(122, 98, 63, 0.28) 54%,
+    rgba(199, 169, 120, 0.38) 82%,
+    rgba(223, 195, 143, 0.50) 100%
+  );
+  border: 1px solid rgba(223, 195, 143, 0.45);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 210, 0.26),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.72),
+    0 26px 70px -18px rgba(0, 0, 0, 0.94),
+    0 0 42px -12px rgba(217, 155, 72, 0.16);
+}
+
+.aegis-hardware-core {
+  background: linear-gradient(180deg, #121418 0%, #0d0f13 100%);
+  border: 1px solid rgba(122, 98, 63, 0.42);
+  border-radius: 9px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* Modular Sculpted Hardware Instrument Bays (Multi-step chamfer & recessed depth) */
 .aegis-chassis {
-  background: linear-gradient(180deg, rgba(31, 36, 43, 0.88) 0%, rgba(23, 27, 32, 0.94) 100%);
-  border: 1px solid var(--border-chassis);
+  background: linear-gradient(180deg, #1a1d22 0%, #13161a 100%);
+  border: 1px solid rgba(199, 169, 120, 0.34);
   border-radius: 10px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 222, 169, 0.12),
-    0 12px 30px -16px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(223, 195, 143, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 12px 28px -14px rgba(0, 0, 0, 0.90);
 }
 
 .aegis-bay {
-  background-color: var(--bg-bay);
-  border: 1px solid var(--border-chassis);
-  border-radius: 10px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 222, 169, 0.08),
-    0 10px 24px -14px rgba(0, 0, 0, 0.75);
-}
-
-.aegis-elevated {
-  background-color: var(--bg-elevated);
+  position: relative;
+  background: linear-gradient(180deg, #17191c 0%, #121418 100%);
   border: 1px solid rgba(199, 169, 120, 0.30);
   border-radius: 10px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 222, 169, 0.14),
-    0 18px 36px -14px rgba(0, 0, 0, 0.85);
+    inset 0 1px 0 rgba(223, 195, 143, 0.15),
+    inset 0 -2px 8px rgba(0, 0, 0, 0.60),
+    0 10px 24px -12px rgba(0, 0, 0, 0.82);
 }
 
+.aegis-elevated {
+  background: linear-gradient(180deg, #1e2127 0%, #16181d 100%);
+  border: 1px solid rgba(223, 195, 143, 0.38);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 212, 0.20),
+    0 22px 46px -14px rgba(0, 0, 0, 0.92);
+}
+
+/* Deep Recessed Obsidian Well inside Hardware Flange */
 .aegis-well {
-  background-color: #0b0d10;
-  border: 1px solid var(--border-bay);
+  background: linear-gradient(180deg, #0b0d10 0%, #090b0e 100%);
+  border: 1px solid rgba(199, 169, 120, 0.16);
   border-radius: 8px;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.88),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
+/* Sculpted Brushed Champagne Metallic Hardware Action Pad */
+.aegis-gold-pad {
+  background: linear-gradient(180deg, #e7cb9b 0%, #c7a978 52%, #a28352 100%);
+  border: 1px solid #f0d7ac;
+  color: #0b0d10;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 226, 0.55),
+    inset 0 -1px 0 rgba(74, 56, 28, 0.45),
+    0 6px 14px -6px rgba(0, 0, 0, 0.8);
+}
+
+.aegis-gold-pad:hover {
+  background: linear-gradient(180deg, #f2d9ac 0%, #d5b683 54%, #b0905d 100%);
+}
+
+/* Static Dimensional Chart Cradle Architecture (Mirrors Blender 05_ChartBay_3D) */
+.aegis-chart-stage {
+  position: relative;
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0px,
+      transparent 96px,
+      rgba(122, 98, 63, 0.10) 96px,
+      rgba(122, 98, 63, 0.10) 98px
+    ),
+    linear-gradient(180deg, #0c0e12 0%, #090b0e 78%, #15120f 100%);
+  border: 1px solid rgba(199, 169, 120, 0.34);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 4px 16px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(223, 195, 143, 0.14),
+    0 14px 30px -14px rgba(0, 0, 0, 0.92);
 }
 
 /* WCAG visible champagne-brass keyboard focus rings */
@@ -109,29 +190,20 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--chassis-highlight);
   outline-offset: 2px;
 }
 
-/* Matte shimmer skeleton for loading bays */
-@keyframes aegis-shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
+/* Static recessed loading blocks (zero continuous animation shimmer) */
 .aegis-skeleton {
-  background: linear-gradient(90deg, #171b20 25%, #232830 50%, #171b20 75%);
-  background-size: 200% 100%;
-  animation: aegis-shimmer 1.8s infinite linear;
+  background-color: #16191f;
+  border: 1px solid rgba(199, 169, 120, 0.10);
   border-radius: 6px;
 }
 
-/* Instrument scrollbars */
+/* Precision instrument scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -142,28 +214,10 @@ textarea:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2c313a;
+  background: #33373f;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: #c7a978;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-  .aegis-skeleton {
-    animation: none;
-  }
-}
-
-.react-flow__attribution {
-  display: none;
 }
